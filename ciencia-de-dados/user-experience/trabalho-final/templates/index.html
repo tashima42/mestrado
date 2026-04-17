@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Delay Prediction</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --ink: #14233d;
+      --muted: #5f7186;
+      --accent: #0f766e;
+      --accent-2: #115e59;
+      --border: #d7e0ea;
+      --ok: #166534;
+      --warn: #9a3412;
+      --soft: #eef4f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 12%, #dff4ef 0%, transparent 32%),
+        radial-gradient(circle at 88% 92%, #e7efff 0%, transparent 30%),
+        linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+      padding: 14px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
+      padding: 16px;
+    }
+
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.7rem;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .meta {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--soft);
+      color: #294055;
+      border: 1px solid #dfe8f0;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    .filter-panel {
+      border: 1px dashed #c9d6e2;
+      border-radius: 12px;
+      background: #f9fbfd;
+      padding: 8px 10px 10px;
+      margin-bottom: 18px;
+    }
+
+    .filter-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e6edf4;
+    }
+
+    .filter-title {
+      margin: 0;
+      font-weight: 700;
+      color: #3d5067;
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .filter-subtitle {
+      margin: 0;
+      font-size: 0.74rem;
+      color: #6e8094;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr) auto;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    label {
+      font-size: 0.74rem;
+      color: #6e8094;
+    }
+
+    select, input {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 0.85rem;
+      color: var(--ink);
+      background: #fff;
+      width: 100%;
+    }
+
+    select:focus, input:focus {
+      outline: 2px solid #99f6e4;
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    button, .button-link {
+      border: 0;
+      border-radius: 7px;
+      padding: 7px 10px;
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .button-link {
+      color: var(--ink);
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .primary:hover { background: var(--accent-2); }
+
+    .ghost {
+      background: #eef4f7;
+      color: var(--ink);
+    }
+
+    .result {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fafcfe;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 0.9rem;
+      min-height: 48px;
+    }
+
+    .table-wrap {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      background: #fff;
+      max-height: 70vh;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.87rem;
+    }
+
+    th, td {
+      border-bottom: 1px solid #edf1f5;
+      padding: 8px 10px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fbfd;
+      color: #30465f;
+      z-index: 1;
+    }
+
+    .row-predict-btn {
+      background: #e6f3f2;
+      color: #0f4f4a;
+      border: 0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+
+    .section-title {
+      margin: 14px 0 8px;
+      font-weight: 700;
+      color: #22364d;
+    }
+
+    .priority-section {
+      margin-top: 18px;
+      padding-top: 4px;
+    }
+
+    .error-box {
+      margin-top: 10px;
+      color: #b91c1c;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    .info-box {
+      margin-top: 10px;
+      color: #0f4f4a;
+      background: #ecfbf8;
+      border: 1px solid #bdebe1;
+      padding: 10px;
+      border-radius: 8px;
+    }
+
+    .pagination {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pagination .current {
+      font-size: 0.9rem;
+      color: #30465f;
+      padding: 6px 2px;
+    }
+
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+
+    @media (max-width: 860px) {
+      .filter-grid { grid-template-columns: 1fr; }
+      .meta { white-space: normal; }
+      .filter-header { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 760px) {
+      .card { padding: 10px; }
+      body { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="hero">
+      <div>
+        <h1>Delivery Delay Predictor</h1>
+        <p>Filter the full dataset by origin CD and a 5-day window starting from the selected despacho date.</p>
+      </div>
+      <div class="meta">Date format: YYYY-mm-dd, window: selected date through +5 days</div>
+    </div>
+
+    <section class="filter-panel">
+      <div class="filter-header">
+        <p class="filter-title">Filters</p>
+        <p class="filter-subtitle">Default origin is selected automatically.</p>
+      </div>
+      <form id="filter-form" method="get" action="/">
+        <div class="filter-grid">
+          <div class="field">
+            <label for="des_cd_origem">des_cd_origem</label>
+            <select id="des_cd_origem" name="des_cd_origem">
+              {% for option in des_cd_origem_options %}
+              <option value="{{ option }}" {% if option == selected_des_cd_origem %}selected{% endif %}>{{ option }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="dt_despacho_pedido">dt_despacho_pedido start date</label>
+            <input
+              id="dt_despacho_pedido"
+              name="dt_despacho_pedido"
+              type="date"
+              value="{{ selected_dt_despacho_pedido }}"
+              placeholder="YYYY-mm-dd"
+            >
+          </div>
+          <div class="actions">
+            <button class="primary" type="submit">Apply filters</button>
+            <a class="button-link ghost" href="/">Clear</a>
+          </div>
+        </div>
+      </form>
+      {% if filter_error %}
+        <div class="error-box">{{ filter_error }}</div>
+      {% endif %}
+    </section>
+
+    <div class="section-title">Filtered rows</div>
+    {% if sample_error %}
+      <div class="error-box">Could not load CSV: {{ sample_error }}</div>
+    {% elif rows|length == 0 %}
+      <div class="info-box">No rows match the selected filters.</div>
+    {% else %}
+      <section class="priority-section">
+        <div class="section-title">Pedidos com prioridade</div>
+        {% if priority_rows|length == 0 %}
+        <div class="info-box">No priority orders found for the selected filters.</div>
+        {% else %}
+        <div class="info-box">Top 10 rows ordered by the lowest predicao_probabilidade values.</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {% for col in priority_columns %}
+                <th>{{ col }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in priority_rows %}
+              <tr>
+                {% for col in priority_columns %}
+                <td>{{ row[col] }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </section>
+      <div class="info-box">Showing {{ rows|length }} rows on this page ({{ total_rows }} total rows with predicao = 🔴 Ruim).</div>
+      {% if total_pages > 1 %}
+      <div class="pagination">
+        {% if page > 1 %}
+        <a
+          class="button-link ghost"
+          href="/?des_cd_origem={{ selected_des_cd_origem }}&dt_despacho_pedido={{ selected_dt_despacho_pedido }}&page={{ page - 1 }}"
+        >Previous</a>
+        {% endif %}
+        <span class="current">Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a
+          class="button-link ghost"
+          href="/?des_cd_origem={{ selected_des_cd_origem }}&dt_despacho_pedido={{ selected_dt_despacho_pedido }}&page={{ page + 1 }}"
+        >Next</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>predicao</th>
+              {% for col in table_columns %}
+              {% if col != 'predicao' %}
+              <th>{{ col }}</th>
+              {% endif %}
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td>{{ row['predicao'] }}</td>
+              {% for col in table_columns %}
+              {% if col != 'predicao' %}
+              <td>{{ row[col] }}</td>
+              {% endif %}
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </main>
+</body>
+</html>
