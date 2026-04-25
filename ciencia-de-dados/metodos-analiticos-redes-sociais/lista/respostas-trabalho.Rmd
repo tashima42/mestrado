@@ -1,16 +1,17 @@
 ---
 title: "Trabalho final - Métodos analíticos para redes sociais"
-output: html_document
+output: pdf_document
 ---
 
-```{r}
+```{r setup, include = FALSE}
 library(igraph)
+knitr::opts_chunk$set(echo = FALSE)
 set.seed(42)
 ```
 
 # 1 - Blogs sobre AIDS
 
-```{r}
+```{r chunk_01}
 aids_file_path <- "../aids-blog/AIDSBlog.txt"
 
 aids_edges_df <- read.table(aids_file_path, header = FALSE)
@@ -31,11 +32,11 @@ POR QUÊ?: Essa representação reflete a estrutura de hyperlinks utilizada para
 
 ## 1.2. Qual a melhor forma de visualizar a rede complexa?
 A melhor representação visual para esse grafo é a Kamada-Kawai, pois ela enfatiza a estrutura hierárquica e as conexões entre os blogs, facilitando a identificação de clusters e hubs.
-Neste caso, a representação de Fruchterman-Reingold é menos clara e não necessária devido ao tamanho da rede complexa.
+Neste caso, a representação de Fruchterman-Reingold é menos clara devido ao tamanho da rede complexa.
 
 ### 1.2.a. Usar layouts diferentes para melhor visualizar a conectividade dos nós
 
-```{r}
+```{r chunk_02}
 par(mfrow = c(1, 2))
 
 # Fruchterman-Reingold: Tenta distribuir os nós uniformemente, puxando nós conectados para perto.
@@ -51,7 +52,7 @@ par(mfrow = c(1, 1))
 
 ## 1.3. Qual a distribuição de valores das seguintes métricas:
 ### 1.3.a. Grau/grau ponderado
-```{r}
+```{r chunk_03}
 deg <- degree(aids_graph, mode = "all")
 edge_w <- rep(1, ecount(aids_graph))
 deg_pond <- strength(aids_graph, mode = "all", weights = edge_w)
@@ -71,7 +72,7 @@ Media do grau: `r media_deg`. Media do grau ponderado: `r media_deg_pond`.
 
 
 ### 1.3.b. Caminho/caminho ponderado
-```{r}
+```{r chunk_04}
 dist_matrix <- distances(aids_graph, weights = NA)
 dist_matrix_pond <- distances(aids_graph, weights = edge_w)
 
@@ -91,10 +92,27 @@ dist_media_pond <- round(mean(caminhos_validos_pond), 3)
 
 Distancia media entre pares alcancaveis: `r dist_media` (nao ponderado) e `r dist_media_pond` (ponderado).
 
+### 1.3.c. Coeficiente de clusterização (transitividade) (com ou sem peso)
 
-## 1.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa?
-```{r}
-g_u <- as.undirected(aids_graph, mode = "collapse")
+```{r chunk_04c}
+aids_u <- as_undirected(aids_graph, mode = "collapse")
+aids_trans_global <- transitivity(aids_u, type = "global")
+aids_trans_local <- transitivity(aids_u, type = "average", isolates = "zero")
+
+par(mfrow = c(1, 1))
+hist(transitivity(aids_u, type = "local", isolates = "zero"), breaks = 20, col = "skyblue", border = "white",
+     main = "Coef. de clusterizacao local (AIDS Blogs)", xlab = "Transitividade local", ylab = "Frequencia")
+
+aids_trans_global <- round(aids_trans_global, 4)
+aids_trans_local <- round(aids_trans_local, 4)
+```
+
+Transitividade global: `r aids_trans_global`. Transitividade média local: `r aids_trans_local`.
+
+
+## 1.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa para a rede complexa?
+```{r chunk_05}
+g_u <- as_undirected(aids_graph, mode = "collapse")
 comunidades <- cluster_louvain(g_u)
 n <- length(comunidades)
 mod <- modularity(comunidades) 
@@ -105,28 +123,28 @@ plot(comunidades, g_u, vertex.size=5, vertex.label=NA, edge.arrow.size=0.1,
      main=paste("Comunidades Detectadas (Louvain)", sep = ""))
 ```
 
-**Melhor método:** Louvain com `r n` comunidades e modularidade = `r mod_comm`.
+**Melhor método:** Louvain, com `r n` comunidades e modularidade `r mod_comm`.
 
 
 ## 1.5. Qual o nó mais importante e por quê?
 
 Para redes de citação/web, a métrica mais relevante é o PageRank (avalia não
 só quantos links o blog recebe, mas a importância de quem está linkando).
-```{r}
+```{r chunk_06}
 pr <- page_rank(aids_graph)$vector
 no_mais_importante <- which.max(pr)
 no_top <- V(aids_graph)$name[no_mais_importante]
 pr_value <- round(pr[no_mais_importante], 4)
 ```
 
-**Nó mais importante (PageRank):** `r no_top` (PageRank = `r pr_value`). Este nó é citado por outros blogs que também são muito citados, funcionando como principal autoridade da rede.
+**Nó mais importante:** `r no_top`, por ter o maior PageRank (`r pr_value`).
 
 
 ## 1.6. Qual a aresta mais importante e por quê?
 
 A métrica "Edge Betweenness" indica as arestas que mais agem como pontes 
 no menor caminho entre diferentes pares de nós.
-```{r}
+```{r chunk_07}
 edge_bet <- edge_betweenness(aids_graph, directed = TRUE)
 aresta_idx <- which.max(edge_bet)
 aresta_importante <- E(aids_graph)[aresta_idx]
@@ -136,12 +154,12 @@ aresta_to <- extremos[1,2]
 edge_bet_value <- round(edge_bet[aresta_idx], 3)
 ```
 
-**Aresta mais importante:** `r aresta_from` → `r aresta_to` (Edge Betweenness = `r edge_bet_value`). Esta aresta atua como ponte estrutural e sua remoção prejudicaria severamente o fluxo de informação entre comunidades distantes.
+**Aresta mais importante:** `r aresta_from` → `r aresta_to`, por ter a maior edge betweenness (`r edge_bet_value`).
 
 
 ## 1.7. Qual o diâmetro da rede?
 
-```{r}
+```{r chunk_08}
 comp_weak <- components(aids_graph, mode = "weak")
 g_maior <- induced_subgraph(aids_graph, vids = which(comp_weak$membership == which.max(comp_weak$csize)))
 
@@ -149,12 +167,14 @@ diametro_dir <- diameter(aids_graph, directed = TRUE, weights = NA, unconnected 
 diametro_gigante <- diameter(g_maior, directed = TRUE, weights = NA, unconnected = TRUE)
 ```
 
-**Diâmetro:** `r diametro_dir` saltos (rede completa); `r diametro_gigante` saltos (maior componente fraca).
+**Diâmetro:** `r diametro_gigante` saltos na maior componente fraca.
 
 
-## 1.8. Como você classificaria a rede? (Aleatória, mundo pequeno, escala-livre)
+## 1.8. Como você classificaria a rede?
 
-```{r}
+### 1.8.a. Aleatória, mundo pequeno, escala-livre
+
+```{r chunk_09}
 # Escala-livre: testar lei de potência no in-degree (autoridade)
 in_deg <- degree(aids_graph, mode = "in")
 in_deg_pos <- in_deg[in_deg > 0]
@@ -182,7 +202,7 @@ if (is.na(ks_p)) {
 }
 
 # Mundo pequeno: comparar com rede aleatória equivalente
-g_u <- as.undirected(aids_graph, mode = "collapse")
+g_u <- as_undirected(aids_graph, mode = "collapse")
 comp_u <- components(g_u)
 g_u_maior <- induced_subgraph(g_u, vids = which(comp_u$membership == which.max(comp_u$csize)))
 
@@ -208,24 +228,23 @@ l_rand_mean <- round(mean(l_rand), 3)
 
 if (!is.na(c_real) && c_real > mean(c_rand) && l_real <= 1.5 * mean(l_rand)) {
   classificacao_sw <- "compatível com mundo pequeno"
+} else if (!is.na(c_real) && c_real <= mean(c_rand) && l_real > 1.5 * mean(l_rand)) {
+  classificacao_sw <- "aleatória"
 } else {
   classificacao_sw <- "Evidência insuficiente"
 }
 ```
-**Classificação = Ao comparar com uma rede aleatória, a rede é `r classificacao_sw`.
+**Classificação:** `r classificacao_sw`.
 
-## 1.9. Há alguma informação subjacente que você vislumbrou na rede?
+## 1.9. Há alguma informação subjacente (indireta em relação às métricas) que você vislumbrou na rede?
 
-Ao analisar redes de blogs de suporte a pacientes (como AIDS), observamos dinâmicas sociológicas claras:
-
-**a) Core-Periphery (Centro-Periferia):** Existe um núcleo de blogs ativistas/médicos que se citam mutuamente com alto PageRank, cercados por blogs pessoais (diários de pacientes) que citam o núcleo, mas raramente são citados de volta.
-
-**b) Câmaras de Eco / Apoio Nichado:** As `r n_comm` comunidades detectadas revelam grupos que se unem não apenas pelo tema geral (AIDS), mas por subtemas: estágio da doença, região geográfica ou grupos demográficos específicos.
-
+Existem diversas comunidades, mas a comunidade central é composta por blogs que
+se citam mutuamente. Comunidades periféricas citam um blog central, mas não se citam
+entre si.
 
 # 2 - E. coli
 
-```{r}
+```{r chunk_10}
 ecoli_edges_path <- "../e_coli/e_coli.net"
 ecoli_nodes_path <- "../e_coli/e_coli_nodes.txt"
 
@@ -255,9 +274,9 @@ E(ecoli_graph)$interaction_type <- ecoli_edges_df$interaction_type
 E(ecoli_graph)$interaction_name <- ecoli_edges_df$interaction_name
 
 graphs_by_type <- list(
-     "1" = subgraph.edges(ecoli_graph, E(ecoli_graph)[interaction_type == "1"], delete.vertices = FALSE),
-     "2" = subgraph.edges(ecoli_graph, E(ecoli_graph)[interaction_type == "2"], delete.vertices = FALSE),
-     "3" = subgraph.edges(ecoli_graph, E(ecoli_graph)[interaction_type == "3"], delete.vertices = FALSE)
+     "1" = subgraph_from_edges(ecoli_graph, E(ecoli_graph)[interaction_type == "1"], delete.vertices = FALSE),
+     "2" = subgraph_from_edges(ecoli_graph, E(ecoli_graph)[interaction_type == "2"], delete.vertices = FALSE),
+     "3" = subgraph_from_edges(ecoli_graph, E(ecoli_graph)[interaction_type == "3"], delete.vertices = FALSE)
 )
 
 interaction_counts <- table(ecoli_edges_df$interaction_type)
@@ -279,25 +298,18 @@ safe_round <- function(x, k = 3) {
 ## 2.1. Qual a representação adotada?
 ### 2.1.a. Que dados foram considerados como nós, arestas, pesos, e por quê?
 
-NÓS (Vértices): genes/reguladores da rede de transcrição da *E. coli*.
+NÓS (Vértices): genes.
 
-ARESTAS (Links): interações regulatórias direcionadas `from -> to`.
+ARESTAS (Links): interações.
 
-PESOS: não há pesos quantitativos; a coluna `interaction_type` é categórica (1 = ativador, 2 = repressor, 3 = dual), não peso de intensidade.
+PESOS: não há pesos.
 
-Separação biológica usada na análise:
-
-- tipo 1 (ativador): `r n_edges_t1` arestas
-- tipo 2 (repressor): `r n_edges_t2` arestas
-- tipo 3 (dual): `r n_edges_t3` arestas
-
-POR QUÊ?: essa modelagem preserva a direção causal da regulação gênica e mantém o tipo de interação como atributo biológico da aresta.
-
+POR QUÊ?: essa modelagem foi baseada na descrição dos dados.
 
 ## 2.2. Qual a melhor forma de visualizar a rede complexa?
 ### 2.2.a. Usar layouts diferentes para melhor visualizar a conectividade dos nós
 
-```{r}
+```{r chunk_11}
 set.seed(42)
 lay_ecoli <- layout_with_fr(ecoli_graph)
 
@@ -309,7 +321,7 @@ plot(ecoli_graph,
      vertex.label = NA,
      edge.color = interaction_colors[E(ecoli_graph)$interaction_type],
      edge.arrow.size = 0.12,
-     main = "Rede completa (cores por interaction_type)")
+     main = "Rede completa")
 
 plot(graphs_by_type[["1"]],
      layout = lay_ecoli,
@@ -341,7 +353,7 @@ par(mfrow = c(1, 1))
 
 ## 2.3. Qual a distribuição de valores das seguintes métricas:
 ### 2.3.a. Grau/grau ponderado
-```{r}
+```{r chunk_12}
 deg_all_ecoli <- degree(ecoli_graph, mode = "all")
 
 deg_type_list <- lapply(graphs_by_type, function(g) degree(g, mode = "all"))
@@ -373,14 +385,18 @@ deg_stats_df <- data.frame(
      )
 )
 
-knitr::kable(deg_stats_df, caption = "Resumo da distribuição de grau por tipo de interação")
 ```
 
-Interpretação: ao separar por tipo de interação, a heterogeneidade de conectividade muda entre arestas ativadoras, repressoras e duais, o que não aparece claramente quando a rede é analisada de forma agregada.
+Rede completa: média `r deg_stats_df$media_grau[1]`, mediana `r deg_stats_df$mediana_grau[1]`.
 
+Tipo 1 (ativador): média `r deg_stats_df$media_grau[2]`, mediana `r deg_stats_df$mediana_grau[2]`.
+
+Tipo 2 (repressor): média `r deg_stats_df$media_grau[3]`, mediana `r deg_stats_df$mediana_grau[3]`.
+
+Tipo 3 (dual): média `r deg_stats_df$media_grau[4]`, mediana `r deg_stats_df$mediana_grau[4]`.
 
 ### 2.3.b. Caminho/caminho ponderado
-```{r}
+```{r chunk_13}
 extract_paths <- function(g) {
      d <- distances(g, weights = NA)
      d[is.finite(d) & d > 0]
@@ -422,17 +438,62 @@ path_stats_df <- data.frame(
      )
 )
 
-knitr::kable(path_stats_df, caption = "Resumo da distribuição de caminhos por tipo de interação")
 ```
 
-Distâncias médias e medianas entre pares alcançáveis mostram diferenças topológicas entre sub-redes ativadoras e repressoras.
+Rede completa: média `r path_stats_df$media_caminho[1]` km, mediana `r path_stats_df$mediana_caminho[1]` km.
 
+Tipo 1: média `r path_stats_df$media_caminho[2]` km, mediana `r path_stats_df$mediana_caminho[2]` km.
 
-## 2.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa?
+Tipo 2: média `r path_stats_df$media_caminho[3]` km, mediana `r path_stats_df$mediana_caminho[3]` km.
 
-```{r}
+Tipo 3: média `r path_stats_df$media_caminho[4]` km, mediana `r path_stats_df$mediana_caminho[4]` km.
+
+### 2.3.c. Coeficiente de clusterização (transitividade) (com ou sem peso)
+
+```{r chunk_13c}
+ecoli_trans_global <- function(g) {
+     g_u <- as_undirected(g, mode = "collapse")
+     if (vcount(g_u) < 3 || ecount(g_u) == 0) return(NA_real_)
+     transitivity(g_u, type = "global")
+}
+
+ecoli_trans_local <- function(g) {
+     g_u <- as_undirected(g, mode = "collapse")
+     if (vcount(g_u) < 3 || ecount(g_u) == 0) return(NA_real_)
+     transitivity(g_u, type = "average", isolates = "zero")
+}
+
+clust_stats_df <- data.frame(
+     rede = c("Completa", "Tipo 1 (ativador)", "Tipo 2 (repressor)", "Tipo 3 (dual)"),
+     transitividade_global = c(
+          safe_round(ecoli_trans_global(ecoli_graph), 4),
+          safe_round(ecoli_trans_global(graphs_by_type[["1"]]), 4),
+          safe_round(ecoli_trans_global(graphs_by_type[["2"]]), 4),
+          safe_round(ecoli_trans_global(graphs_by_type[["3"]]), 4)
+     ),
+     transitividade_media_local = c(
+          safe_round(ecoli_trans_local(ecoli_graph), 4),
+          safe_round(ecoli_trans_local(graphs_by_type[["1"]]), 4),
+          safe_round(ecoli_trans_local(graphs_by_type[["2"]]), 4),
+          safe_round(ecoli_trans_local(graphs_by_type[["3"]]), 4)
+     )
+)
+
+```
+
+Rede completa: transitividade global `r clust_stats_df$transitividade_global[1]`, média local `r clust_stats_df$transitividade_media_local[1]`.
+
+Tipo 1: `r clust_stats_df$transitividade_global[2]` (global), `r clust_stats_df$transitividade_media_local[2]` (média local).
+
+Tipo 2: `r clust_stats_df$transitividade_global[3]` (global), `r clust_stats_df$transitividade_media_local[3]` (média local).
+
+Tipo 3: `r clust_stats_df$transitividade_global[4]` (global), `r clust_stats_df$transitividade_media_local[4]` (média local).
+
+## 2.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa para a rede complexa?
+
+```{r chunk_14}
 best_community <- function(g) {
-     g_u <- as.undirected(g, mode = "collapse")
+     g_u <- as_undirected(g, mode = "collapse")
      g_u <- delete_vertices(g_u, V(g_u)[degree(g_u) == 0])
 
      if (vcount(g_u) < 3 || ecount(g_u) < 2) {
@@ -475,49 +536,137 @@ comm_stats_df <- data.frame(
      )
 )
 
-knitr::kable(comm_stats_df, caption = "Detecção de comunidades por tipo de interação")
-
 n_comm_ecoli <- comm_all$n
+
+g_u_ecoli <- as_undirected(ecoli_graph, mode = "collapse")
+g_u_ecoli <- delete_vertices(g_u_ecoli, V(g_u_ecoli)[degree(g_u_ecoli) == 0])
+comm_plot <- best_community(ecoli_graph)
+comm_final <- switch(comm_plot$method,
+                      Louvain = cluster_louvain(g_u_ecoli),
+                      Label_Prop = cluster_label_prop(g_u_ecoli),
+                      Fast_Greedy = cluster_fast_greedy(g_u_ecoli))
+plot(comm_final, g_u_ecoli, vertex.size=4, vertex.label=NA, edge.arrow.size=0.1,
+     main=paste("Comunidades Detectadas (", comm_plot$method, ")", sep = ""))
 ```
 
-O melhor método pode variar entre tipos, reforçando que a organização modular da regulação depende do mecanismo de interação (ativar vs reprimir).
+Rede completa: `r comm_all$method` com `r comm_all$n` comunidades, modularidade `r safe_round(comm_all$mod)`.
+
+Tipo 1: `r comm_t1$method` com `r comm_t1$n` comunidades, modularidade `r safe_round(comm_t1$mod)`.
+
+Tipo 2: `r comm_t2$method` com `r comm_t2$n` comunidades, modularidade `r safe_round(comm_t2$mod)`.
+
+Tipo 3: `r comm_t3$method` com `r comm_t3$n` comunidades, modularidade `r safe_round(comm_t3$mod)`.
 
 
 ## 2.5. Qual o nó mais importante e por quê?
 
-```{r}
-top_pagerank_node <- function(g, label) {
-     if (ecount(g) == 0) {
-          return(data.frame(rede = label, id = NA, gene = NA, pagerank = NA_real_))
-     }
-     pr <- page_rank(g)$vector
-     idx <- which.max(pr)
-     data.frame(
-          rede = label,
-          id = V(g)$name[idx],
-          gene = V(g)$gene_name[idx],
-          pagerank = round(pr[idx], 4)
-     )
+```{r chunk_15}
+harmonic_out <- function(g) {
+     if (vcount(g) == 0) return(numeric(0))
+     d <- distances(g, mode = "out", weights = NA)
+     apply(d, 1, function(x) {
+          x <- x[is.finite(x) & x > 0]
+          if (length(x) == 0) return(0)
+          sum(1 / x)
+     })
 }
 
-top_node_df <- rbind(
-     top_pagerank_node(ecoli_graph, "Completa"),
-     top_pagerank_node(graphs_by_type[["1"]], "Tipo 1 (ativador)"),
-     top_pagerank_node(graphs_by_type[["2"]], "Tipo 2 (repressor)"),
-     top_pagerank_node(graphs_by_type[["3"]], "Tipo 3 (dual)")
+centrality_panel <- function(g, label) {
+     if (vcount(g) == 0 || ecount(g) == 0) {
+          empty_top <- data.frame(
+               rede = label,
+               metrica = c("out_degree", "pagerank", "betweenness", "harmonic", "in_degree"),
+               id = NA,
+               gene = NA,
+               valor = NA_real_,
+               stringsAsFactors = FALSE
+          )
+          return(list(top = empty_top, node_metrics = data.frame()))
+     }
+
+     in_deg <- degree(g, mode = "in")
+     out_deg <- degree(g, mode = "out")
+     pr <- as.numeric(page_rank(g)$vector)
+     bt <- as.numeric(betweenness(g, directed = TRUE, normalized = TRUE))
+     hm <- as.numeric(harmonic_out(g))
+
+     node_metrics <- data.frame(
+          id = V(g)$name,
+          gene = V(g)$gene_name,
+          in_degree = in_deg,
+          out_degree = out_deg,
+          pagerank = pr,
+          betweenness = bt,
+          harmonic = hm,
+          stringsAsFactors = FALSE
+     )
+
+     pick_top <- function(metric_name) {
+          x <- node_metrics[[metric_name]]
+          i <- which.max(x)
+          data.frame(
+               rede = label,
+               metrica = metric_name,
+               id = node_metrics$id[i],
+               gene = node_metrics$gene[i],
+               valor = x[i],
+               stringsAsFactors = FALSE
+          )
+     }
+
+     top_df <- rbind(
+          pick_top("out_degree"),
+          pick_top("pagerank"),
+          pick_top("betweenness"),
+          pick_top("harmonic"),
+          pick_top("in_degree")
+     )
+
+     list(top = top_df, node_metrics = node_metrics)
+}
+
+centrality_results <- list(
+     "Completa" = centrality_panel(ecoli_graph, "Completa"),
+     "Tipo 1 (ativador)" = centrality_panel(graphs_by_type[["1"]], "Tipo 1 (ativador)"),
+     "Tipo 2 (repressor)" = centrality_panel(graphs_by_type[["2"]], "Tipo 2 (repressor)"),
+     "Tipo 3 (dual)" = centrality_panel(graphs_by_type[["3"]], "Tipo 3 (dual)")
 )
 
-no_top_gene_ecoli <- top_node_df$gene[top_node_df$rede == "Completa"]
+top_node_df <- do.call(rbind, lapply(centrality_results, function(x) x$top))
+top_node_df$valor <- round(top_node_df$valor, 4)
 
-knitr::kable(top_node_df, caption = "Nó mais importante (PageRank) por tipo de interação")
+node_metrics_full <- centrality_results[["Completa"]]$node_metrics
+
+metric_cols <- c("out_degree", "pagerank", "betweenness", "harmonic", "in_degree")
+rank_corr <- suppressWarnings(cor(node_metrics_full[, metric_cols], method = "spearman", use = "pairwise.complete.obs"))
+
+idx_top_out <- which.max(node_metrics_full$out_degree)
+no_top_id_ecoli <- node_metrics_full$id[idx_top_out]
+no_top_gene_ecoli <- node_metrics_full$gene[idx_top_out]
+no_top_out_ecoli <- node_metrics_full$out_degree[idx_top_out]
+no_top_pr_ecoli <- round(node_metrics_full$pagerank[idx_top_out], 4)
+
+node_top_t1 <- centrality_results[["Tipo 1 (ativador)"]]$node_metrics
+if (nrow(node_top_t1) > 0) { idx_t1 <- which.max(node_top_t1$out_degree); no_top_t1 <- node_top_t1$gene[idx_t1]; no_out_t1 <- node_top_t1$out_degree[idx_t1] } else { no_top_t1 <- NA; no_out_t1 <- NA }
+
+node_top_t2 <- centrality_results[["Tipo 2 (repressor)"]]$node_metrics
+if (nrow(node_top_t2) > 0) { idx_t2 <- which.max(node_top_t2$out_degree); no_top_t2 <- node_top_t2$gene[idx_t2]; no_out_t2 <- node_top_t2$out_degree[idx_t2] } else { no_top_t2 <- NA; no_out_t2 <- NA }
+
+node_top_t3 <- centrality_results[["Tipo 3 (dual)"]]$node_metrics
+if (nrow(node_top_t3) > 0) { idx_t3 <- which.max(node_top_t3$out_degree); no_top_t3 <- node_top_t3$gene[idx_t3]; no_out_t3 <- node_top_t3$out_degree[idx_t3] } else { no_top_t3 <- NA; no_out_t3 <- NA }
 ```
 
-O nó mais importante muda entre sub-redes, sugerindo reguladores centrais diferentes para ativação e repressão.
+Rede completa: `r no_top_gene_ecoli` com out-degree `r no_top_out_ecoli`.
 
+Tipo 1: `r no_top_t1` com out-degree `r no_out_t1`.
+
+Tipo 2: `r no_top_t2` com out-degree `r no_out_t2`.
+
+Tipo 3: `r no_top_t3` com out-degree `r no_out_t3`.
 
 ## 2.6. Qual a aresta mais importante e por quê?
 
-```{r}
+```{r chunk_16}
 top_edge_bet <- function(g, label) {
      if (ecount(g) == 0) {
           return(data.frame(rede = label, from_gene = NA, to_gene = NA, edge_betweenness = NA_real_))
@@ -543,15 +692,19 @@ top_edge_df <- rbind(
      top_edge_bet(graphs_by_type[["3"]], "Tipo 3 (dual)")
 )
 
-knitr::kable(top_edge_df, caption = "Aresta mais importante (edge betweenness) por tipo")
 ```
 
-Biologicamente, essas arestas tendem a atuar como pontes entre módulos regulatórios.
+Rede completa: `r top_edge_df$from_gene[1]` → `r top_edge_df$to_gene[1]` (betweenness `r top_edge_df$edge_betweenness[1]`).
 
+Tipo 1: `r top_edge_df$from_gene[2]` → `r top_edge_df$to_gene[2]` (betweenness `r top_edge_df$edge_betweenness[2]`).
+
+Tipo 2: `r top_edge_df$from_gene[3]` → `r top_edge_df$to_gene[3]` (betweenness `r top_edge_df$edge_betweenness[3]`).
+
+Tipo 3: `r top_edge_df$from_gene[4]` → `r top_edge_df$to_gene[4]` (betweenness `r top_edge_df$edge_betweenness[4]`).
 
 ## 2.7. Qual o diâmetro da rede?
 
-```{r}
+```{r chunk_17}
 diameter_info <- function(g, label) {
      if (ecount(g) == 0) {
           return(data.frame(rede = label, diametro_total = NA, diametro_componente_gigante = NA))
@@ -573,15 +726,21 @@ diam_df <- rbind(
      diameter_info(graphs_by_type[["3"]], "Tipo 3 (dual)")
 )
 
-knitr::kable(diam_df, caption = "Diâmetro por tipo de interação")
 ```
 
-A comparação mostra se cada tipo forma cadeias regulatórias mais curtas ou longas.
+Rede completa: diâmetro `r diam_df$diametro_componente_gigante[1]`.
 
+Tipo 1: `r diam_df$diametro_componente_gigante[2]`.
 
-## 2.8. Como você classificaria a rede? (Aleatória, mundo pequeno, escala-livre)
+Tipo 2: `r diam_df$diametro_componente_gigante[3]`.
 
-```{r}
+Tipo 3: `r diam_df$diametro_componente_gigante[4]`.
+
+## 2.8. Como você classificaria a rede?
+
+### 2.8.a. Aleatória, mundo pequeno, escala-livre
+
+```{r chunk_18}
 classify_graph <- function(g, label, reps = 40) {
      in_deg <- degree(g, mode = "in")
      in_pos <- in_deg[in_deg > 0]
@@ -610,7 +769,7 @@ classify_graph <- function(g, label, reps = 40) {
           sf_class <- "Não evidencia escala-livre"
      }
 
-     g_u <- as.undirected(g, mode = "collapse")
+     g_u <- as_undirected(g, mode = "collapse")
      comp <- components(g_u)
      giant <- induced_subgraph(g_u, vids = which(comp$membership == which.max(comp$csize)))
 
@@ -640,6 +799,8 @@ classify_graph <- function(g, label, reps = 40) {
 
           if (!is.na(c_real) && c_real > c_rand_mean && !is.na(l_real) && l_real <= 1.5 * l_rand_mean) {
                sw_class <- "Compatível com mundo pequeno"
+          } else if (!is.na(c_real) && c_real <= c_rand_mean && !is.na(l_real) && l_real > 1.5 * l_rand_mean) {
+               sw_class <- "Aleatória"
           } else {
                sw_class <- "Evidência insuficiente"
           }
@@ -665,34 +826,29 @@ class_stats_df <- rbind(
      classify_graph(graphs_by_type[["3"]], "Tipo 3 (dual)")
 )
 
-knitr::kable(class_stats_df, caption = "Classificação topológica por tipo de interação")
 ```
 
-A classificação final deve considerar o subtipo: em redes regulatórias, ativação e repressão podem exibir assinaturas de organização distintas.
+Rede completa: `r class_stats_df$mundo_pequeno[1]`; `r class_stats_df$escala_livre[1]`.
 
+Tipo 1: `r class_stats_df$mundo_pequeno[2]`; `r class_stats_df$escala_livre[2]`.
 
-## 2.9. Há alguma informação subjacente que você vislumbrou na rede?
+Tipo 2: `r class_stats_df$mundo_pequeno[3]`; `r class_stats_df$escala_livre[3]`.
 
-```{r}
+Tipo 3: `r class_stats_df$mundo_pequeno[4]`; `r class_stats_df$escala_livre[4]`.
+
+## 2.9. Há alguma informação subjacente (indireta em relação às métricas) que você vislumbrou na rede?
+
+```{r chunk_19}
 dominant_type <- names(which.max(interaction_counts))
 dominant_type_name <- interaction_labels[dominant_type]
-top_global_gene <- top_node_df$gene[top_node_df$rede == "Completa"]
+top_global_gene <- no_top_gene_ecoli
 ```
 
-Na rede regulatória da *E. coli*, a análise separada por `interaction_type` mostra padrões mais informativos que a análise agregada:
-
-**a) Predominância de mecanismo:** o tipo de interação mais frequente é **`r dominant_type_name`**, indicando viés funcional no controle transcricional global.
-
-**b) Centralidade dependente do tipo:** o regulador mais central na rede completa é **`r top_global_gene`**, mas os nós centrais podem mudar quando isolamos ativação, repressão e dualidade.
-
-**c) Modularidade funcional:** a quantidade de comunidades e a modularidade variam por subtipo, sugerindo que cada mecanismo organiza módulos regulatórios com graus diferentes de coesão.
-
-**d) Implicação biológica:** separar por `interaction_type` evita conclusões genéricas e melhora a leitura de hierarquia, redundância e rotas críticas na regulação gênica.
-
+Cada tipo de interação apresenta propriedades estruturais distintas em relação à rede completa.
 
 # 3 - Power
 
-```{r}
+```{r chunk_20}
 power_path <- "../power/power.gml"
 power_graph <- read_graph(power_path, format = "gml")
 
@@ -717,11 +873,21 @@ power_isolated <- power_n - vcount(power_giant)
 
 ## 3.1. Qual a representação adotada?
 
-A rede é **não direcionada** e **não ponderada**. Os nós são subestações/geradores e as arestas são linhas de transmissão. Para infraestrutura, a forma correta de leitura é topológica: conectividade, redundância e pontos únicos de falha.
+### 3.1.a. Que dados foram considerados como nós, arestas, pesos, e por quê?
+
+NÓS: barramentos/subestações e geradores do sistema elétrico do oeste dos EUA.
+
+ARESTAS: conexões físicas de transmissão entre esses elementos.
+
+PESOS: sem pesos.
+
+POR QUÊ?: para esse tipo de infraestrutura, essa modelagem é adequada para analisar a conectividade estrutural.
 
 ## 3.2. Qual a melhor forma de visualizar a rede complexa?
 
-```{r}
+### 3.2.a. Usar layouts diferentes para melhor visualizar a conectividade dos nós
+
+```{r chunk_21}
 set.seed(42)
 power_sample_n <- min(250, vcount(power_giant))
 power_sample_vids <- sample(V(power_giant), power_sample_n)
@@ -733,15 +899,15 @@ plot(power_sample, layout = layout_with_fr(power_sample), vertex.size = 3,
 plot(power_sample, layout = layout_with_kk(power_sample), vertex.size = 3,
      vertex.label = NA, edge.width = 0.5, main = "Power - Kamada-Kawai")
 par(mfrow = c(1, 1))
+#Como a rede elétrica é extensa e possui organização local, uma amostra da componente gigante com layouts força-dirigidos (FR e KK) preserva a leitura de hubs e corredores sem sobrecarregar o gráfico.
 ```
 
-Layouts força-dirigidos funcionam melhor aqui porque a rede é grande e localmente agrupada; a visualização completa fica poluída.
 
 ## 3.3. Qual a distribuição de valores das seguintes métricas?
 
-### 3.3.a. Grau
+### 3.3.a. Grau/grau ponderado
 
-```{r}
+```{r chunk_22}
 power_deg <- degree(power_graph, mode = "all")
 
 par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
@@ -758,9 +924,9 @@ power_deg_max <- max(power_deg)
 
 Média de grau: `r power_deg_mean`. Mediana: `r power_deg_median`. Máximo: `r power_deg_max`.
 
-### 3.3.b. Caminhos
+### 3.3.b. Caminho/caminho ponderado
 
-```{r}
+```{r chunk_23}
 power_dist <- distances(power_giant, weights = NA)
 power_dist_valid <- power_dist[is.finite(power_dist) & power_dist > 0]
 
@@ -773,9 +939,29 @@ power_diameter <- diameter(power_giant, directed = FALSE, weights = NA, unconnec
 
 Distância média: `r power_dist_mean`. Diâmetro da componente gigante: `r power_diameter`.
 
-## 3.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa?
+Como a rede não possui pesos nas arestas, os resultados ponderados coincidem com os não ponderados.
 
-```{r}
+### 3.3.c. Coeficiente de clusterização (transitividade) (com ou sem peso)
+
+```{r chunk_23c}
+power_trans_global <- transitivity(power_giant, type = "global")
+power_trans_local <- transitivity(power_giant, type = "average", isolates = "zero")
+
+power_trans_local_vec <- transitivity(power_giant, type = "local", isolates = "zero")
+hist(power_trans_local_vec, breaks = 25, col = "skyblue", border = "white",
+     main = "Coef. de clusterizacao local (Power)", xlab = "Transitividade local", ylab = "Frequência")
+
+power_trans_global <- power_fmt(power_trans_global, 4)
+power_trans_local <- power_fmt(power_trans_local, 4)
+```
+
+Transitividade global: `r power_trans_global`. Transitividade média local: `r power_trans_local`.
+
+## 3.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa para a rede complexa?
+
+### 3.4.a. Método mais adequado e justificativa
+
+```{r chunk_24}
 power_core <- coreness(power_giant)
 power_core_max <- max(power_core)
 power_core_nodes <- sum(power_core == power_core_max)
@@ -796,13 +982,18 @@ power_comm_mod <- power_fmt(modularity(power_comm_best))
 
 power_core_density <- power_fmt(edge_density(power_core_graph))
 power_core_avg_deg <- power_fmt(mean(degree(power_core_graph)))
+
+plot(power_comm_best, power_giant, vertex.size=3, vertex.label=NA, edge.width=0.5,
+     main=paste("Comunidades Detectadas (", power_comm_method, ")", sep = ""))
 ```
 
-A melhor leitura aqui combina **comunidades** e **k-core**: a rede tem módulos operacionais e um núcleo mais denso. Método escolhido: `r power_comm_method` com `r power_comm_n` comunidades e modularidade `r power_comm_mod`.
+A melhor leitura é `r power_comm_method`, com `r power_comm_n` comunidades e modularidade `r power_comm_mod`.
 
 ## 3.5. Qual o nó mais importante e por quê?
 
-```{r}
+### 3.5.a. Critério adotado para infraestrutura elétrica
+
+```{r chunk_25}
 power_bet <- betweenness(power_graph, directed = FALSE, normalized = TRUE)
 power_close <- closeness(power_giant, normalized = TRUE)
 
@@ -818,11 +1009,13 @@ power_top_close_id <- V(power_giant)$name[power_top_close_idx]
 power_top_close_val <- power_fmt(power_close[power_top_close_idx], 4)
 ```
 
-O nó mais importante é o de maior **betweenness**, porque em infraestrutura isso marca gargalos de circulação. Nó principal: `r power_top_bet_id` (betweenness = `r power_top_bet_val`). Articulações críticas: `r power_n_articulation`.
+O nó mais importante é `r power_top_bet_id`, por ter a maior betweenness (`r power_top_bet_val`).
 
 ## 3.6. Qual a aresta mais importante e por quê?
 
-```{r}
+### 3.6.a. Critério adotado para infraestrutura elétrica
+
+```{r chunk_26}
 power_bridge_ids <- bridges(power_graph)
 power_n_bridges <- length(power_bridge_ids)
 
@@ -832,20 +1025,24 @@ power_top_edge <- ends(power_graph, E(power_graph)[power_top_edge_idx], names = 
 power_top_edge_val <- power_fmt(power_edge_bet[power_top_edge_idx], 4)
 ```
 
-A aresta mais importante é a de maior edge betweenness; as **pontes** são ainda mais críticas porque sua remoção fragmenta a rede. Aresta principal: `r power_top_edge[1,1]` - `r power_top_edge[1,2]` (betweenness = `r power_top_edge_val`). Pontes: `r power_n_bridges`.
+A aresta mais importante é `r power_top_edge[1,1]` - `r power_top_edge[1,2]`, por ter a maior edge betweenness (`r power_top_edge_val`).
 
 ## 3.7. Qual o diâmetro da rede?
 
-```{r}
+### 3.7.a. Resultado na componente gigante
+
+```{r chunk_27}
 power_diam_giant <- diameter(power_giant, directed = FALSE, weights = NA, unconnected = TRUE)
 power_mean_dist_giant <- power_fmt(mean_distance(power_giant, directed = FALSE, unconnected = TRUE))
 ```
 
 Diâmetro da componente gigante: `r power_diam_giant`. Distância média: `r power_mean_dist_giant`.
 
-## 3.8. Como você classificaria a rede? (Aleatória, mundo pequeno, escala-livre)
+## 3.8. Como você classificaria a rede?
 
-```{r}
+### 3.8.a. Aleatória, mundo pequeno, escala-livre
+
+```{r chunk_28}
 power_fit <- tryCatch(fit_power_law(power_deg[power_deg > 0]), error = function(e) NULL)
 power_ks_p <- NA_real_
 
@@ -871,12 +1068,14 @@ power_c_real <- transitivity(power_giant, type = "global")
 power_l_real <- mean_distance(power_giant, directed = FALSE, unconnected = TRUE)
 
 set.seed(42)
-power_rep <- 40
+power_rep <- 100
 power_c_rand <- numeric(power_rep)
 power_l_rand <- numeric(power_rep)
 
+# Use edge swaps to preserve degree sequence without requiring connectedness
+power_niter <- max(10 * ecount(power_giant), 1000)
 for (i in seq_len(power_rep)) {
-     power_rand <- sample_gnm(vcount(power_giant), ecount(power_giant), directed = FALSE, loops = FALSE)
+     power_rand <- rewire(power_giant, with = keeping_degseq(niter = power_niter))
      power_c_rand[i] <- transitivity(power_rand, type = "global")
      power_l_rand[i] <- mean_distance(power_rand, directed = FALSE, unconnected = TRUE)
 }
@@ -885,45 +1084,22 @@ power_c_rand_mean <- power_fmt(mean(power_c_rand))
 power_l_rand_mean <- power_fmt(mean(power_l_rand))
 power_world_small <- if (!is.na(power_c_real) && power_c_real > mean(power_c_rand) && power_l_real <= 1.5 * mean(power_l_rand)) {
      "Compatível com mundo pequeno"
+} else if (!is.na(power_c_real) && power_c_real <= mean(power_c_rand) && power_l_real > 1.5 * mean(power_l_rand)) {
+     "Aleatória"
 } else {
      "Evidência insuficiente"
 }
 ```
 
-**Escala-livre:** `r power_sf_class` (p-valor KS = `r power_fmt(power_ks_p, 4)`).
+`r if (power_world_small == "Aleatória") { "A rede apresenta características de uma rede aleatória: clustering baixo e distância média elevada comparados aos parâmetros equivalentes." } else if (power_world_small == "Compatível com mundo pequeno") { "A rede é compatível com mundo pequeno: alta clusterização e distância média reduzida." } else { "A rede apresenta evidência insuficiente para classificação conclusiva." } ` O teste de Kolmogorov-Smirnov para lei de potência retornou `r power_sf_class`, indicando que a estrutura de graus `r if (power_sf_class == "Compatível com escala-livre") { "é compatível com uma distribuição de potência." } else { "não segue consistentemente uma distribuição de potência." }`
 
-**Mundo pequeno:** `C_real = r power_fmt(power_c_real, 4)` vs `C_rand = r power_c_rand_mean`; `L_real = r power_fmt(power_l_real, 4)` vs `L_rand = r power_l_rand_mean`. Classificação: **`r power_world_small`**.
+## 3.9. Há alguma informação subjacente (indireta em relação às métricas) que você vislumbrou na rede?
 
-## 3.9. Há alguma informação subjacente que você vislumbrou na rede?
-
-```{r}
-power_remove_random <- function(g, pct = 0.01) {
-     k <- max(1, round(vcount(g) * pct))
-     g2 <- delete_vertices(g, sample(V(g), k))
-     max(components(g2, mode = "weak")$csize)
-}
-
-power_remove_targeted <- function(g, pct = 0.01) {
-     k <- max(1, round(vcount(g) * pct))
-     deg_order <- order(degree(g), decreasing = TRUE)
-     g2 <- delete_vertices(g, deg_order[seq_len(k)])
-     max(components(g2, mode = "weak")$csize)
-}
-
-power_lcc_random <- power_remove_random(power_graph, 0.01)
-power_lcc_targeted <- power_remove_targeted(power_graph, 0.01)
-power_lcc_drop_random <- power_fmt(100 * (1 - power_lcc_random / power_n), 2)
-power_lcc_drop_targeted <- power_fmt(100 * (1 - power_lcc_targeted / power_n), 2)
-```
-
-Remover 1% dos nós aleatoriamente reduz pouco a maior componente; remover 1% dos nós de maior grau fragmenta mais. Queda na LCC: aleatória `r power_lcc_drop_random`%, direcionada `r power_lcc_drop_targeted`%.
-
-Isso indica uma rede com boa coesão local, mas vulnerável a nós centrais. Em infraestrutura elétrica, a redundância é suficiente para falhas pequenas, não para ataques dirigidos aos hubs.
-
+A rede tem um núcleo mais conectado e caminhos críticos concentrados em poucos elementos.
 
 # 4 - Router Inet
 
-```{r}
+```{r chunk_29}
 router_path <- "../router_inet/router_INET.txt"
 
 router_edges <- read.table(router_path, header = FALSE)
@@ -946,13 +1122,23 @@ router_fmt <- function(x, digits = 3) {
 
 ## 4.1. Qual a representação adotada?
 
-Rede **não direcionada** e **não ponderada** de roteadores e links físicos/lógicos medidos pela CAIDA (skitter). Para Internet em nível de roteador, a análise correta é estrutural: conectividade global, hubs e vulnerabilidade a falhas.
+### 4.1.a. Que dados foram considerados como nós, arestas, pesos, e por quê?
+
+NÓS: dispositivos de roteamento descobertos pelo sistema skitter/CAIDA.
+
+ARESTAS: links observados entre roteadores durante as medições.
+
+PESOS: sem pesos.
+
+POR QUÊ?: 
 
 ## 4.2. Qual a melhor forma de visualizar a rede complexa?
 
-Como a rede é muito grande, visualização total é pouco informativa. A abordagem adequada é visualizar subamostras e a componente gigante.
+### 4.2.a. Usar layouts diferentes para melhor visualizar a conectividade dos nós
 
-```{r}
+Como a rede de roteadores é massiva, a visualização completa perde interpretabilidade. O melhor compromisso é usar subamostras da componente gigante com FR e KK para destacar backbone local e nós altamente conectados.
+
+```{r chunk_30}
 set.seed(42)
 router_sample_n <- min(300, vcount(router_giant))
 router_sample_vids <- sample(V(router_giant), router_sample_n)
@@ -968,9 +1154,9 @@ par(mfrow = c(1, 1))
 
 ## 4.3. Qual a distribuição de valores das seguintes métricas?
 
-### 4.3.a. Grau
+### 4.3.a. Grau/grau ponderado
 
-```{r}
+```{r chunk_31}
 router_deg <- degree(router_graph)
 
 par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
@@ -987,50 +1173,91 @@ router_deg_max <- max(router_deg)
 
 Média de grau: `r router_deg_mean`. Mediana: `r router_deg_median`. Máximo: `r router_deg_max`.
 
-### 4.3.b. Caminhos (estimativa por amostra)
+### 4.3.b. Caminho/caminho ponderado
 
-```{r}
+```{r chunk_32, cache=TRUE}
 set.seed(42)
-router_est_sample <- min(200, vcount(router_giant))
+router_est_sample <- min(150, vcount(router_giant))
 router_est_vids <- sample(V(router_giant), router_est_sample)
-router_est_dist <- distances(router_giant, v = router_est_vids, to = V(router_giant), weights = NA)
+
+# Estimativa mais rápida: distâncias apenas entre nós amostrados (evita matriz amostra x rede inteira)
+router_est_dist <- distances(router_giant, v = router_est_vids, to = router_est_vids, weights = NA)
 router_est_valid <- router_est_dist[is.finite(router_est_dist) & router_est_dist > 0]
 
 hist(router_est_valid, breaks = 30, col = "lightgreen", border = "white",
      main = "Distâncias (amostra x gigante)", xlab = "Distância", ylab = "Frequência")
 
 router_est_mean_dist <- router_fmt(mean(router_est_valid))
-router_diam_giant <- diameter(router_giant, directed = FALSE, weights = NA, unconnected = TRUE)
+
+# Aproximação portátil do diâmetro: maior distância observada a partir de pivôs aleatórios.
+router_diam_giant <- {
+     pivots_n <- min(8, vcount(router_giant))
+     pivot_ids <- sample(seq_len(vcount(router_giant)), pivots_n)
+     dmax <- 0
+
+     for (pv in pivot_ids) {
+          d_pv <- distances(router_giant, v = pv, to = V(router_giant), weights = NA)
+          d_pv <- d_pv[is.finite(d_pv)]
+          if (length(d_pv) > 0) dmax <- max(dmax, max(d_pv))
+     }
+
+     as.numeric(dmax)
+ }
 ```
 
-Distância média estimada: `r router_est_mean_dist`. Diâmetro da componente gigante: `r router_diam_giant`.
+Distância média estimada: `r router_est_mean_dist`. Diâmetro estimado da componente gigante: `r router_diam_giant`.
 
-## 4.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa?
+Como a rede não possui pesos nas arestas, os resultados ponderados coincidem com os não ponderados.
 
-Em grafo muito grande, detecção completa é custosa. Aqui usamos **k-core global** e comunidades em amostra da componente gigante.
+### 4.3.c. Coeficiente de clusterização (transitividade) (com ou sem peso)
 
-```{r}
-router_core <- coreness(router_giant)
-router_core_max <- max(router_core)
-router_core_nodes <- sum(router_core == router_core_max)
+```{r chunk_32c}
+router_trans_global <- transitivity(router_giant, type = "global")
+router_trans_local <- transitivity(router_giant, type = "average", isolates = "zero")
 
+router_trans_local_vec <- transitivity(router_giant, type = "local", isolates = "zero")
+hist(router_trans_local_vec, breaks = 30, col = "skyblue", border = "white",
+     main = "Coef. de clusterizacao local (Router)", xlab = "Transitividade local", ylab = "Frequência")
+
+router_trans_global <- router_fmt(router_trans_global, 4)
+router_trans_local <- router_fmt(router_trans_local, 4)
+```
+
+Transitividade global: `r router_trans_global`. Transitividade média local: `r router_trans_local`.
+
+## 4.4. Qual o tipo de agrupamento (formação de comunidades) melhor se encaixa para a rede complexa?
+
+### 4.4.a. Método mais adequado para grande escala
+
+Em um grafo muito grande, a leitura mais prática é usar uma amostra da componente gigante.
+
+```{r router_q4, cache=TRUE}
 set.seed(42)
-router_comm_n <- min(4000, vcount(router_giant))
+router_comm_n <- min(1500, vcount(router_giant))
 router_comm_vids <- sample(V(router_giant), router_comm_n)
 router_comm_sub <- induced_subgraph(router_giant, router_comm_vids)
+
+router_core <- coreness(router_comm_sub)
+router_core_max <- max(router_core)
+router_core_nodes <- sum(router_core == router_core_max)
 
 router_comm_louvain <- cluster_louvain(router_comm_sub)
 router_comm_n_groups <- length(router_comm_louvain)
 router_comm_mod <- router_fmt(modularity(router_comm_louvain))
+
+plot(router_comm_louvain, router_comm_sub, vertex.size=2, vertex.label=NA, edge.width=0.3,
+     main="Comunidades Detectadas (Louvain)")
 ```
 
-Núcleo máximo (k-core): `r router_core_max` com `r router_core_nodes` nós. Em subgrafo amostral, Louvain encontrou `r router_comm_n_groups` comunidades (modularidade `r router_comm_mod`).
+O melhor resultado é `r router_comm_n_groups` comunidades pelo método Louvain, com modularidade `r router_comm_mod`.
 
 ## 4.5. Qual o nó mais importante e por quê?
 
-Para Internet routing, nós com alta intermediação são gargalos de tráfego. Como o grafo é muito grande, calculamos em amostra grande da componente gigante.
+### 4.5.a. Critério adotado para rede de roteadores
 
-```{r}
+O nó mais importante é o que mais concentra intermediação na amostra da componente gigante.
+
+```{r chunk_33}
 set.seed(42)
 router_bet_n <- min(5000, vcount(router_giant))
 router_bet_vids <- sample(V(router_giant), router_bet_n)
@@ -1042,11 +1269,13 @@ router_top_bet_id <- V(router_bet_sub)$name[router_top_bet_idx]
 router_top_bet_val <- router_fmt(router_bet[router_top_bet_idx], 4)
 ```
 
-Nó mais importante (betweenness, subgrafo): `r router_top_bet_id` com valor `r router_top_bet_val`.
+O nó mais importante é `r router_top_bet_id`, por ter a maior betweenness na amostra (`r router_top_bet_val`).
 
 ## 4.6. Qual a aresta mais importante e por quê?
 
-```{r}
+### 4.6.a. Critério adotado para rede de roteadores
+
+```{r chunk_34}
 router_bridge_ids <- bridges(router_bet_sub)
 router_n_bridges <- length(router_bridge_ids)
 
@@ -1056,20 +1285,24 @@ router_top_edge <- ends(router_bet_sub, E(router_bet_sub)[router_top_edge_idx], 
 router_top_edge_val <- router_fmt(router_edge_bet[router_top_edge_idx], 4)
 ```
 
-Aresta mais importante (edge betweenness): `r router_top_edge[1,1]` - `r router_top_edge[1,2]` (`r router_top_edge_val`). Pontes no subgrafo: `r router_n_bridges`.
+A aresta mais importante é `r router_top_edge[1,1]` - `r router_top_edge[1,2]`, por ter a maior edge betweenness (`r router_top_edge_val`).
 
 ## 4.7. Qual o diâmetro da rede?
 
-```{r}
+### 4.7.a. Resultado no subgrafo de análise
+
+```{r chunk_35}
 router_diam_sub <- diameter(router_bet_sub, directed = FALSE, weights = NA, unconnected = TRUE)
 router_mean_dist_sub <- router_fmt(mean_distance(router_bet_sub, directed = FALSE, unconnected = TRUE))
 ```
 
-No subgrafo de análise: diâmetro `r router_diam_sub`, distância média `r router_mean_dist_sub`.
+No subgrafo de análise, o diâmetro é `r router_diam_sub` e a distância média é `r router_mean_dist_sub`.
 
-## 4.8. Como você classificaria a rede? (Aleatória, mundo pequeno, escala-livre)
+## 4.8. Como você classificaria a rede?
 
-```{r}
+### 4.8.a. Aleatória, mundo pequeno, escala-livre
+
+```{r chunk_36}
 router_fit <- tryCatch(fit_power_law(router_deg[router_deg > 0]), error = function(e) NULL)
 router_ks_p <- NA_real_
 
@@ -1095,55 +1328,39 @@ router_c_real <- transitivity(router_bet_sub, type = "global")
 router_l_real <- mean_distance(router_bet_sub, directed = FALSE, unconnected = TRUE)
 
 set.seed(42)
-router_rep <- 30
+router_rep <- 100
 router_c_rand <- numeric(router_rep)
 router_l_rand <- numeric(router_rep)
 
+# Use edge swaps to preserve degree sequence without requiring connectedness
+router_niter <- max(10 * ecount(router_bet_sub), 1000)
 for (i in seq_len(router_rep)) {
-     router_rand <- sample_gnm(vcount(router_bet_sub), ecount(router_bet_sub), directed = FALSE, loops = FALSE)
+     router_rand <- rewire(router_bet_sub, with = keeping_degseq(niter = router_niter))
      router_c_rand[i] <- transitivity(router_rand, type = "global")
      router_l_rand[i] <- mean_distance(router_rand, directed = FALSE, unconnected = TRUE)
 }
 
 router_world_small <- if (!is.na(router_c_real) && router_c_real > mean(router_c_rand) && router_l_real <= 1.5 * mean(router_l_rand)) {
      "Compatível com mundo pequeno"
+} else if (!is.na(router_c_real) && router_c_real <= mean(router_c_rand) && router_l_real > 1.5 * mean(router_l_rand)) {
+     "Aleatória"
 } else {
      "Evidência insuficiente"
 }
 ```
 
-Escala-livre: `r router_sf_class` (KS = `r router_fmt(router_ks_p, 4)`). Mundo pequeno (subgrafo): `r router_world_small`.
+`r if (router_world_small == "Aleatória") { "A rede apresenta características de uma rede aleatória: clustering baixo e distância média elevada comparados aos parâmetros equivalentes." } else if (router_world_small == "Compatível com mundo pequeno") { "A rede é compatível com mundo pequeno: alta clusterização e distância média reduzida." } else { "A rede apresenta evidência insuficiente para classificação conclusiva." } ` O teste de Kolmogorov-Smirnov para lei de potência retornou `r router_sf_class`, indicando que a estrutura de graus `r if (router_sf_class == "Compatível com escala-livre") { "é compatível com uma distribuição de potência." } else { "não segue consistentemente uma distribuição de potência." }`
 
-## 4.9. Há alguma informação subjacente que você vislumbrou na rede?
+## 4.9. Há alguma informação subjacente (indireta em relação às métricas) que você vislumbrou na rede?
 
-```{r}
-router_remove_once <- function(g, pct = 0.001, targeted = FALSE) {
-     k <- max(1, round(vcount(g) * pct))
-     if (targeted) {
-          vids <- order(degree(g), decreasing = TRUE)[seq_len(k)]
-     } else {
-          vids <- sample(V(g), k)
-     }
-     g2 <- delete_vertices(g, vids)
-     max(components(g2, mode = "weak")$csize)
-}
-
-set.seed(42)
-router_lcc_random <- router_remove_once(router_giant, pct = 0.001, targeted = FALSE)
-router_lcc_target <- router_remove_once(router_giant, pct = 0.001, targeted = TRUE)
-
-router_drop_random <- router_fmt(100 * (1 - router_lcc_random / vcount(router_giant)), 2)
-router_drop_target <- router_fmt(100 * (1 - router_lcc_target / vcount(router_giant)), 2)
-```
-
-A rede mantém conectividade sob falha aleatória pequena, mas degrada mais com remoção direcionada a hubs (queda LCC: aleatória `r router_drop_random`% vs direcionada `r router_drop_target`%). Isso é típico de Internet em nível de roteador: robusta a ruído, sensível a ataques estratégicos.
+A rede tem poucos pontos centrais que concentram a conectividade.
 
 
 # 5 - all_bus_info
 
 ```{r bus_setup, cache=TRUE}
-suppressPackageStartupMessages(library(ggmap))
-suppressPackageStartupMessages(library(ggplot2))
+library(ggmap)
+library(ggplot2)
 
 load("../all_bus_info")
 
@@ -1270,7 +1487,7 @@ bus_fmt <- function(x, digits = 3) {
 
 ## 5.1. Qual o ponto de ônibus mais “carregado”?
 
-```{r}
+```{r chunk_38}
 stop_line_count <- aggregate(line_code ~ stop_num, data = bus_stop_line, FUN = function(x) length(unique(x)))
 colnames(stop_line_count)[2] <- "n_lines"
 
@@ -1283,7 +1500,7 @@ Ponto mais carregado: `r bus_top_load_stop` com `r bus_top_load_n` linhas.
 
 ## 5.2. Em média, os pontos de ônibus servem quantas linhas?
 
-```{r}
+```{r chunk_39}
 bus_avg_lines_per_stop <- bus_fmt(mean(stop_line_count$n_lines), 3)
 ```
 
@@ -1337,17 +1554,17 @@ readRenviron('.env')
 BUS_STADIA_API_KEY <- Sys.getenv("STADIA_API_KEY")
 
 if (nzchar(BUS_STADIA_API_KEY)) {
-     register_stadiamaps(BUS_STADIA_API_KEY, write = TRUE)
+     ggmap::register_stadiamaps(BUS_STADIA_API_KEY, write = TRUE)
      bus_bbox <- c(left = min(bus_stops$lon, na.rm = TRUE),
                    bottom = min(bus_stops$lat, na.rm = TRUE),
                    right = max(bus_stops$lon, na.rm = TRUE),
                    top = max(bus_stops$lat, na.rm = TRUE))
-     bus_map <- get_stadiamap(bus_bbox, zoom = 11)
+     bus_map <- ggmap::get_stadiamap(bus_bbox, zoom = 11)
 
-     ggmap(bus_map, extent = "device") +
-          geom_path(data = bus_diam_coords, aes(x = lon, y = lat), color = "red", linewidth = 1.2) +
-          geom_point(data = bus_diam_coords, aes(x = lon, y = lat), color = "yellow", size = 1.5) +
-          ggtitle("Maior caminho ponderado (diâmetro)")
+     ggmap::ggmap(bus_map, extent = "device") +
+          ggplot2::geom_path(data = bus_diam_coords, aes(x = lon, y = lat), color = "red", size = 1.2) +
+          ggplot2::geom_point(data = bus_diam_coords, aes(x = lon, y = lat), color = "yellow", size = 1.5) +
+          ggplot2::ggtitle("Maior caminho ponderado (diâmetro)")
 } else {
      plot(bus_diam_coords$lon, bus_diam_coords$lat, pch = 16, col = "red",
           xlab = "Lon", ylab = "Lat", main = "Maior caminho ponderado (fallback sem mapa)")
@@ -1359,7 +1576,7 @@ Diâmetro ponderado: `r bus_diam_km` km.
 
 ## 5.5. Em média, os caminhos existentes têm quantos pontos?
 
-```{r}
+```{r chunk_40}
 bus_avg_hops <- NA_real_
 bus_hops_try <- tryCatch({
      d <- distances(bus_giant, weights = NA)
@@ -1385,7 +1602,7 @@ Em média, um caminho existente passa por `r bus_avg_points_path` pontos.
 ## 5.6. Quais os 10 pontos de ônibus mais críticos do ponto de vista de caminhos?
 ### 5.6.a. Betweenness
 
-```{r}
+```{r chunk_41}
 bus_bet <- betweenness(bus_giant, directed = FALSE, weights = E(bus_giant)$weight, normalized = TRUE)
 bus_top10_bet_idx <- order(bus_bet, decreasing = TRUE)[1:min(10, length(bus_bet))]
 bus_top10_bet <- data.frame(
@@ -1399,7 +1616,7 @@ knitr::kable(bus_top10_bet, caption = "Top 10 pontos críticos (betweenness)")
 ## 5.7. Quais os 10 pontos mais centrais do sistema de transporte?
 ### 5.7.a. Closeness
 
-```{r}
+```{r chunk_42}
 bus_close <- closeness(bus_giant, normalized = TRUE, weights = E(bus_giant)$weight)
 bus_top10_close_idx <- order(bus_close, decreasing = TRUE)[1:min(10, length(bus_close))]
 bus_top10_close <- data.frame(
@@ -1413,7 +1630,7 @@ knitr::kable(bus_top10_close, caption = "Top 10 pontos centrais (closeness)")
 ## 5.8. Como você classificaria a rede?
 ### 5.8.a. Aleatória, mundo pequeno, escala-livre
 
-```{r}
+```{r chunk_43}
 bus_deg <- degree(bus_giant)
 
 bus_fit <- tryCatch(fit_power_law(bus_deg[bus_deg > 0]), error = function(e) NULL)
@@ -1462,7 +1679,7 @@ Escala-livre: `r bus_sf` (KS = `r bus_fmt(bus_ks_p, 4)`). Mundo pequeno: `r bus_
 
 ## 5.9. Usando a representação P-Space, os caminhos existentes exigem quantas trocas de ônibus?
 
-```{r}
+```{r chunk_44}
 line_stops <- split(bus_stop_line$stop_num, bus_stop_line$line_code)
 line_stops <- lapply(line_stops, unique)
 
@@ -1496,7 +1713,7 @@ Em média, os caminhos exigem `r ps_avg_transfers` trocas de ônibus (P-space).
 
 ## 5.10. Plote um mapa da cidade contendo apenas as linhas de ônibus “expresso”
 
-```{r}
+```{r chunk_45}
 bus_exp_lines <- bus_lines[grepl("EXPRESS", bus_lines$cat, ignore.case = TRUE), "code"]
 bus_exp_occ <- bus_occ[bus_occ$line_code %in% bus_exp_lines, ]
 bus_exp_stops <- bus_exp_occ[!duplicated(bus_exp_occ$stop_num), ]
@@ -1505,12 +1722,12 @@ readRenviron('.env')
 BUS_STADIA_API_KEY2 <- Sys.getenv("STADIA_API_KEY")
 
 if (nzchar(BUS_STADIA_API_KEY2) && nrow(bus_exp_stops) > 0) {
-     register_stadiamaps(BUS_STADIA_API_KEY2, write = TRUE)
+     ggmap::register_stadiamaps(BUS_STADIA_API_KEY2, write = TRUE)
      curitiba_bbox <- c(left = -49.38039, top = -25.34738, right = -49.17349, bottom = -25.63794)
-     bus_map_exp <- get_stadiamap(curitiba_bbox, zoom = 11)
-     ggmap(bus_map_exp, extent = "device") +
-          geom_point(data = bus_exp_stops, aes(x = lon, y = lat), color = "red", size = 0.9, alpha = 0.7) +
-          ggtitle("Pontos de linhas Expresso")
+     bus_map_exp <- ggmap::get_stadiamap(curitiba_bbox, zoom = 11)
+     ggmap::ggmap(bus_map_exp, extent = "device") +
+          ggplot2::geom_point(data = bus_exp_stops, ggplot2::aes(x = lon, y = lat), color = "red", size = 0.9, alpha = 0.7) +
+          ggplot2::ggtitle("Pontos de linhas Expresso")
 } else if (nrow(bus_exp_stops) > 0) {
      plot(bus_exp_stops$lon, bus_exp_stops$lat, pch = 16, col = "red",
           xlab = "Lon", ylab = "Lat", main = "Pontos de linhas Expresso (fallback)")
@@ -1519,17 +1736,17 @@ if (nzchar(BUS_STADIA_API_KEY2) && nrow(bus_exp_stops) > 0) {
 
 ## 5.11. Faça o mesmo para a linha de ônibus “alimentadores”
 
-```{r}
+```{r chunk_46}
 bus_ali_lines <- bus_lines[grepl("ALIMENT", bus_lines$cat, ignore.case = TRUE), "code"]
 bus_ali_occ <- bus_occ[bus_occ$line_code %in% bus_ali_lines, ]
 bus_ali_stops <- bus_ali_occ[!duplicated(bus_ali_occ$stop_num), ]
 
 if (nzchar(BUS_STADIA_API_KEY2) && nrow(bus_ali_stops) > 0) {
      curitiba_bbox <- c(left = -49.38039, top = -25.34738, right = -49.17349, bottom = -25.63794)
-     bus_map_ali <- get_stadiamap(curitiba_bbox, zoom = 11)
-     ggmap(bus_map_ali, extent = "device") +
-          geom_point(data = bus_ali_stops, aes(x = lon, y = lat), color = "blue", size = 0.9, alpha = 0.7) +
-          ggtitle("Pontos de linhas Alimentadores")
+     bus_map_ali <- ggmap::get_stadiamap(curitiba_bbox, zoom = 11)
+     ggmap::ggmap(bus_map_ali, extent = "device") +
+          ggplot2::geom_point(data = bus_ali_stops, ggplot2::aes(x = lon, y = lat), color = "blue", size = 0.9, alpha = 0.7) +
+          ggplot2::ggtitle("Pontos de linhas Alimentadores")
 } else if (nrow(bus_ali_stops) > 0) {
      plot(bus_ali_stops$lon, bus_ali_stops$lat, pch = 16, col = "blue",
           xlab = "Lon", ylab = "Lat", main = "Pontos de linhas Alimentadores (fallback)")
