@@ -10,7 +10,7 @@ var notificacaoCmd = &cobra.Command{
 	Use:   "notificacao",
 	Short: "responsavel por receber promocoes e publicar em filas por categoria",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		n, err := notificacao.NewNotificacao(rabbitMqURL, promocaoPublicKeyPath, rankingPublicKeyPath)
+		n, err := notificacao.NewNotificacao(rabbitMqURL)
 		if err != nil {
 			return err
 		}

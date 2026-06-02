@@ -2,25 +2,21 @@
 package notificacao
 
 import (
-	"crypto/rsa"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/rabbitmq/amqp091-go"
-	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/crypto"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/promocao"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/rabbitmq"
 )
 
 type notificacao struct {
-	rq                *rabbitmq.RabbitMQ
-	promocaoPublicKey *rsa.PublicKey
-	rankingPublicKey  *rsa.PublicKey
+	rq *rabbitmq.RabbitMQ
 }
 
-func NewNotificacao(rabbitMqURL, promocaoPublicKeyPath, rankingPublicKeyPath string) (*notificacao, error) {
+func NewNotificacao(rabbitMqURL string) (*notificacao, error) {
 	rq, err := rabbitmq.NewRabbitMQ(rabbitMqURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to rabbitmq: %w", err)
@@ -30,25 +26,13 @@ func NewNotificacao(rabbitMqURL, promocaoPublicKeyPath, rankingPublicKeyPath str
 		return nil, err
 	}
 
-	promocaoPublicKey, err := crypto.ParsePublicKey(promocaoPublicKeyPath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse promocao public key: %w", err)
-	}
-
-	rankingPublicKey, err := crypto.ParsePublicKey(rankingPublicKeyPath)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse ranking public key: %w", err)
-	}
-
 	return &notificacao{
-		rq:                rq,
-		promocaoPublicKey: promocaoPublicKey,
-		rankingPublicKey:  rankingPublicKey,
+		rq: rq,
 	}, nil
 }
 
 func (n *notificacao) Run() error {
-	promocoesVerificadasQueue, err := n.rq.Channel().QueueDeclare("promocoes_verificadas_notificacao", true, false, true, false, nil)
+	promocoesVerificadasQueue, err := n.rq.Channel().QueueDeclare("", true, false, true, false, nil)
 	if err != nil {
 		return errors.New("failed to declare queue: " + err.Error())
 	}
@@ -70,7 +54,7 @@ func (n *notificacao) Run() error {
 		return errors.New("failed to register consumer: " + err.Error())
 	}
 
-	promocoesDestaqueQueue, err := n.rq.Channel().QueueDeclare("promocoes_destaque", true, false, true, false, nil)
+	promocoesDestaqueQueue, err := n.rq.Channel().QueueDeclare("", true, false, true, false, nil)
 	if err != nil {
 		return errors.New("failed to declare queue: " + err.Error())
 	}
@@ -92,37 +76,23 @@ func (n *notificacao) Run() error {
 		return errors.New("failed to register consumer: " + err.Error())
 	}
 
-	go n.notifyPromoCategory(promocoesVerificadasChan, "promocao", n.promocaoPublicKey)
-	go n.notifyPromoCategory(promocoesDestaqueChan, "hot deal!", n.rankingPublicKey)
+	go n.notifyPromoCategory(promocoesVerificadasChan, "promocao")
+	go n.notifyPromoCategory(promocoesDestaqueChan, "hot deal!")
 
 	// keep running indefinitely
 	select {}
 }
 
-func (n *notificacao) notifyPromoCategory(promosChan <-chan amqp091.Delivery, prefix string, publicKey *rsa.PublicKey) {
+func (n *notificacao) notifyPromoCategory(promosChan <-chan amqp091.Delivery, prefix string) {
 	for msg := range promosChan {
 		go func(msg amqp091.Delivery) {
-			signature, found := msg.Headers["signature"]
-			if !found {
-				slog.Error("signature header not found")
-				return
-			}
-			s, ok := signature.([]byte)
-			if !ok {
-				slog.Error("failed to transform signature to bytes")
-				return
-			}
-			if err := crypto.Verify(publicKey, msg.Body, s); err != nil {
-				slog.Error("failed to verify message: " + err.Error())
-				return
-			}
 			var promocao promocao.Promocao
 			if err := json.Unmarshal(msg.Body, &promocao); err != nil {
 				slog.Error("failed to unmarshal json: " + err.Error())
 				return
 			}
 
-			if err := n.rq.Channel().Publish("promocoes", "promocao."+promocao.Categoria, false, false, amqp091.Publishing{
+			if err := n.rq.Channel().Publish("promocoes", "promocao.categoria."+promocao.Categoria, false, false, amqp091.Publishing{
 				ContentType: "text/plain",
 				Body:        fmt.Appendf(nil, "%s - [%s]: %s", prefix, promocao.ID, promocao.Titulo),
 			}); err != nil {

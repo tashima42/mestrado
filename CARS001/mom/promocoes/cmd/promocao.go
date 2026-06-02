@@ -10,7 +10,7 @@ var promocaoCmd = &cobra.Command{
 	Use:   "promocao",
 	Short: "responsavel por receber promocoes, validar e publicar",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		v, err := promocao.NewVerificador(rabbitMqURL, gatewayPublicKeyPath, promocaoPrivateKeyPath)
+		v, err := promocao.NewVerificador(rabbitMqURL)
 		if err != nil {
 			return err
 		}

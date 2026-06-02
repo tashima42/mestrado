@@ -5,12 +5,14 @@ import (
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/gateway"
 )
 
+var gatewayHTTPPort int
+
 // gatewayCmd represents the gateway command
 var gatewayCmd = &cobra.Command{
 	Use:   "gateway",
 	Short: "responsavel pela interacao com usuarios para cadastrar promocoes, listar e votar em promocoes",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		g, err := gateway.NewGateway(rabbitMqURL, gatewayPrivateKeyPath, promocaoPublicKeyPath)
+		g, err := gateway.NewGateway(rabbitMqURL, gatewayHTTPPort)
 		if err != nil {
 			return err
 		}
@@ -19,5 +21,7 @@ var gatewayCmd = &cobra.Command{
 }
 
 func init() {
+	gatewayCmd.Flags().IntVarP(&gatewayHTTPPort, "http-port", "p", 8790, "http rest api port")
+
 	rootCmd.AddCommand(gatewayCmd)
 }

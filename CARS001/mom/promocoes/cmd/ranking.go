@@ -10,7 +10,7 @@ var rankingCmd = &cobra.Command{
 	Use:   "ranking",
 	Short: "responsavel por receber promocoes, validar e publicar",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		r, err := ranking.NewRanking(rabbitMqURL, rankingPrivateKeyPath, gatewayPublicKeyPath)
+		r, err := ranking.NewRanking(rabbitMqURL)
 		if err != nil {
 			return err
 		}
