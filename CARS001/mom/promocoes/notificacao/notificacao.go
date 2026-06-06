@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"log/slog"
+	"net/smtp"
 
 	"github.com/rabbitmq/amqp091-go"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/promocao"
@@ -13,10 +15,11 @@ import (
 )
 
 type notificacao struct {
-	rq *rabbitmq.RabbitMQ
+	rq         *rabbitmq.RabbitMQ
+	smtpClient *smtp.Client
 }
 
-func NewNotificacao(rabbitMqURL string) (*notificacao, error) {
+func NewNotificacao(rabbitMqURL, smtpHost string) (*notificacao, error) {
 	rq, err := rabbitmq.NewRabbitMQ(rabbitMqURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to rabbitmq: %w", err)
@@ -26,12 +29,51 @@ func NewNotificacao(rabbitMqURL string) (*notificacao, error) {
 		return nil, err
 	}
 
+	c, err := smtp.Dial(smtpHost)
+	if err != nil {
+		return nil, err
+	}
+
 	return &notificacao{
-		rq: rq,
+		rq:         rq,
+		smtpClient: c,
 	}, nil
 }
 
 func (n *notificacao) Run() error {
+	if err := n.smtpClient.Mail("sender@example.org"); err != nil {
+		log.Fatal(err)
+	}
+	if err := n.smtpClient.Rcpt("recipient@example.net"); err != nil {
+		log.Fatal(err)
+	}
+
+	subject := "Subject: Hello from Go Standard Library!\r\n"
+	contentType := "Content-Type: text/plain; charset=UTF-8\r\n"
+	toHeader := "To: recipient@example.net\r\n"
+	body := "This is a plain-text email sent using Go's net/smtp package."
+	message := subject + toHeader + contentType + "\r\n" + body
+
+	// Send the email body.
+	wc, err := n.smtpClient.Data()
+	if err != nil {
+		log.Fatal(err)
+	}
+	_, err = fmt.Fprint(wc, message)
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = wc.Close()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Send the QUIT command and close the connection.
+	err = n.smtpClient.Quit()
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	promocoesVerificadasQueue, err := n.rq.Channel().QueueDeclare("", true, false, true, false, nil)
 	if err != nil {
 		return errors.New("failed to declare queue: " + err.Error())
