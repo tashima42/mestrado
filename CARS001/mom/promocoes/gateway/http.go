@@ -84,6 +84,7 @@ func (g *gateway) handleRemoveCategory() http.HandlerFunc {
 
 func (g *gateway) handleNotifications() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		clientID := r.Header.Get("client-id")
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Connection", "keep-alive")
@@ -99,7 +100,7 @@ func (g *gateway) handleNotifications() http.HandlerFunc {
 
 		log.Println("Client connected")
 
-		client := newClient("0")
+		client := newClient(clientID)
 		g.broker.newClients <- client
 
 		defer func() {
@@ -169,9 +170,6 @@ func (g *gateway) handleAddDeal() http.HandlerFunc {
 		Title    string `json:"title"`
 		Category string `json:"category"`
 	}
-	type responseBody struct {
-		Success bool `json:"success"`
-	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
 		reqBody, err := decode[requestBody](r)
@@ -180,14 +178,13 @@ func (g *gateway) handleAddDeal() http.HandlerFunc {
 			return
 		}
 
-		if err := g.cadastrar(reqBody.Title, reqBody.Category); err != nil {
+		promo, err := g.cadastrar(reqBody.Title, reqBody.Category)
+		if err != nil {
 			http.Error(w, "failed to add deal: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		res := responseBody{Success: true}
-
-		if err := encode(w, nil, http.StatusOK, res); err != nil {
+		if err := encode(w, nil, http.StatusOK, promo); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

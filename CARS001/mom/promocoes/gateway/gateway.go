@@ -231,11 +231,11 @@ func (g *gateway) listenForPromos(promoc <-chan amqp091.Delivery) {
 	}
 }
 
-func (g *gateway) cadastrar(titulo, categoria string) error {
+func (g *gateway) cadastrar(titulo, categoria string) (promocao.Promocao, error) {
 	promo := promocao.NewPromocao(titulo, categoria)
 	promoBody, err := json.Marshal(promo)
 	if err != nil {
-		return fmt.Errorf("failed to marshal promo to json: %w", err)
+		return promocao.Promocao{}, fmt.Errorf("failed to marshal promo to json: %w", err)
 	}
 
 	// O gateway publica eventos promocao.recebida, promocao.voto.
@@ -243,10 +243,10 @@ func (g *gateway) cadastrar(titulo, categoria string) error {
 		ContentType: "application/json",
 		Body:        promoBody,
 	}); err != nil {
-		return fmt.Errorf("failed to publish message to exchange: %w", err)
+		return promocao.Promocao{}, fmt.Errorf("failed to publish message to exchange: %w", err)
 	}
 
-	return nil
+	return promo, nil
 }
 
 func (g *gateway) votar(vote ranking.Vote) error {
