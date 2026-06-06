@@ -15,6 +15,7 @@ type Promocao struct {
 	ID        string `json:"id"`
 	Titulo    string `json:"titulo"`
 	Categoria string `json:"categoria"`
+	Destaque  bool   `json:"destaque"`
 }
 
 func NewPromocao(titulo, categoria string) Promocao {

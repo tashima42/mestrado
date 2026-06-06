@@ -114,6 +114,7 @@ func (r *ranking) calcHotDeals(id string) error {
 		return nil
 	}
 
+	pv.Promocao.Destaque = true
 	promoBody, err := json.Marshal(pv.Promocao)
 	if err != nil {
 		return fmt.Errorf("failed to marshal promo to json: %w", err)
