@@ -42,7 +42,7 @@ defmodule DealsWeb.HomeLive do
             options={[{"Selecione...", ""}, {"Usuário", "usuario"}, {"Loja", "loja"}]}
           />
 
-          <.button type="submit" class="mt-4 w-full">Entrar</.button>
+          <.button variant="primary" type="submit">Entrar</.button>
         </.form>
       </div>
     </Layouts.app>
