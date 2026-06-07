@@ -63,6 +63,16 @@ defmodule Deals.DealsApi do
     end
   end
 
+  def register_store(id, email) do
+    case Req.post("http://localhost:8790/store",
+           json: %{id: id, email: email}
+         ) do
+      {:ok, %{status: 200}} -> {:ok, id}
+      {:ok, %{status: status}} -> {:error, "API returned #{status}"}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   def add_deal(title, category) do
     body = Jason.encode!(%{titulo: title, categoria: category, destaque: false})
     signature = sign(body)

@@ -3,9 +3,15 @@ defmodule DealsWeb.LojaLive do
 
   alias Deals.DealsApi
 
-  def mount(_params, _session, socket) do
+  def mount(%{"user_id" => uid}, _session, socket) do
+    email = "store@store.com"
+    store_form = to_form(%{"id" => uid, "email" => email}, as: :store)
     form = to_form(%{"title" => "", "category" => ""}, as: :deal)
-    {:ok, assign(socket, form: form, result: nil)}
+
+    DealsApi.register_store(uid, email)
+
+    {:ok,
+     socket |> assign(form: form, result: nil) |> assign(store_form: store_form, result_loja: nil)}
   end
 
   def handle_event("validate", %{"deal" => params}, socket) do
@@ -26,6 +32,27 @@ defmodule DealsWeb.LojaLive do
 
       {:error, reason} ->
         {:noreply, assign(socket, result: {:error, "Erro: #{reason}"})}
+    end
+  end
+
+  def handle_event("validate", %{"store" => params}, socket) do
+    store_form = to_form(params, as: :store)
+    {:noreply, assign(socket, store_form: store_form)}
+  end
+
+  def handle_event("submit", %{"store" => %{"id" => id, "email" => email}}, socket) do
+    case(DealsApi.register_store(id, email)) do
+      {:ok, _} ->
+        store_form = to_form(%{"id" => id, "email" => email}, as: :store)
+
+        {:noreply,
+         assign(socket,
+           store_form: store_form,
+           result_loja: {:ok, "Loja atualizada ou registrada com sucesso!"}
+         )}
+
+      {:error, reason} ->
+        {:noreply, assign(socket, result_loja: {:error, "Erro: #{reason}"})}
     end
   end
 
@@ -63,6 +90,40 @@ defmodule DealsWeb.LojaLive do
           />
 
           <.button type="submit" variant="primary">Adicionar Promoção</.button>
+        </.form>
+      </div>
+
+      <div>
+        <h1 class="text-2xl font-bold mb-6">Atualizar loja</h1>
+
+        <%= if @result_loja do %>
+          <div class={[
+            "mb-4 p-3 rounded",
+            if(elem(@result_loja, 0) == :ok,
+              do: "bg-green-100 text-green-800",
+              else: "bg-red-100 text-red-800"
+            )
+          ]}>
+            {elem(@result_loja, 1)}
+          </div>
+        <% end %>
+
+        <.form for={@store_form} id="store-form" phx-change="validate" phx-submit="submit">
+          <.input
+            field={@store_form[:id]}
+            type="text"
+            label="ID"
+            placeholder="1"
+          />
+
+          <.input
+            field={@store_form[:email]}
+            type="text"
+            label="Email"
+            placeholder="store@store.com"
+          />
+
+          <.button type="submit" variant="primary">Atualizar loja</.button>
         </.form>
       </div>
     </Layouts.app>

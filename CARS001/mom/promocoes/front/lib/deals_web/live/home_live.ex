@@ -14,7 +14,7 @@ defmodule DealsWeb.HomeLive do
   def handle_event("submit", %{"identificacao" => %{"user_id" => uid, "tipo" => tipo}}, socket) do
     path =
       case tipo do
-        "loja" -> ~p"/loja"
+        "loja" -> ~p"/loja?#{[user_id: uid, tipo: tipo]}"
         _ -> ~p"/dashboard?#{[user_id: uid, tipo: tipo]}"
       end
 
