@@ -17,10 +17,10 @@ import (
 type notificacao struct {
 	rq         *rabbitmq.RabbitMQ
 	smtpClient *smtp.Client
-	stores     []store
+	stores     map[string]Store
 }
 
-type store struct {
+type Store struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
 }
@@ -43,12 +43,7 @@ func NewNotificacao(rabbitMqURL, smtpHost string) (*notificacao, error) {
 	return &notificacao{
 		rq:         rq,
 		smtpClient: c,
-		stores: []store{
-			{
-				ID:    "1",
-				Email: "store-1@business.inc",
-			},
-		},
+		stores:     map[string]Store{},
 	}, nil
 }
 
@@ -86,7 +81,29 @@ func (n *notificacao) Run() error {
 		return errors.New("failed to register consumer: " + err.Error())
 	}
 
+	registerStoresQueue, err := n.rq.Channel().QueueDeclare("", true, false, true, false, nil)
+	if err != nil {
+		return errors.New("failed to declare queue: " + err.Error())
+	}
+	if err := n.rq.Channel().QueueBind(registerStoresQueue.Name, "store.config", "promocoes", false, nil); err != nil {
+		return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
+	}
+
+	registerStoresc, err := n.rq.Channel().Consume(
+		registerStoresQueue.Name,
+		"",
+		false,
+		false,
+		false,
+		false,
+		nil,
+	)
+	if err != nil {
+		return errors.New("failed to register consumer: " + err.Error())
+	}
+
 	go n.notifyPromoCategory(promoc)
+	go n.watchRegisterStores(registerStoresc)
 
 	// keep running indefinitely
 	select {}
@@ -105,11 +122,25 @@ func (n *notificacao) notifyPromoCategory(promosChan <-chan amqp091.Delivery) {
 				n.notifyHotDealsToStores(promo)
 			}
 			if err := n.rq.Channel().Publish("promocoes", "promocao.categoria."+promo.Categoria, false, false, amqp091.Publishing{
-				ContentType: "text/plain",
+				ContentType: "application/json",
 				Body:        msg.Body,
 			}); err != nil {
 				slog.Error("failed to publish message to exchange: " + err.Error())
 			}
+		}(msg)
+	}
+}
+
+func (n *notificacao) watchRegisterStores(registerStoresc <-chan amqp091.Delivery) {
+	for msg := range registerStoresc {
+		go func(msg amqp091.Delivery) {
+			var s Store
+			if err := json.Unmarshal(msg.Body, &s); err != nil {
+				slog.Error("failed to unmarshal json: " + err.Error())
+				return
+			}
+
+			n.stores[s.ID] = s
 		}(msg)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/rabbitmq/amqp091-go"
+	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/notificacao"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/promocao"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/rabbitmq"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/ranking"
@@ -200,6 +201,17 @@ func (g *gateway) Run() error {
 		}
 		return nil
 	}
+}
+
+func (g *gateway) registerStore(s notificacao.Store) error {
+	sb, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return g.rq.Channel().Publish("promocoes", "store.config", false, false, amqp091.Publishing{
+		ContentType: "application/json",
+		Body:        sb,
+	})
 }
 
 func (g *gateway) deals() []promocao.Promocao {

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/notificacao"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/promocao"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/ranking"
 )
@@ -30,11 +31,38 @@ func (g *gateway) route() http.Handler {
 	mux.HandleFunc("POST /deal", g.handleAddDeal())
 	mux.HandleFunc("GET /deals", g.handleListDeals())
 	mux.HandleFunc("POST /deal/vote", g.handleVoteDeal())
+	mux.HandleFunc("POST /store", g.handleUpdateStoreEmail())
 	mux.HandleFunc("GET /notifications", g.handleNotifications())
 	mux.HandleFunc("POST /client/category/{category}", g.handleAddCategory())
 	mux.HandleFunc("DELETE /client/category/{category}", g.handleRemoveCategory())
 
 	return mux
+}
+
+func (g *gateway) handleUpdateStoreEmail() http.HandlerFunc {
+	type responseBody struct {
+		Success bool `json:"success"`
+	}
+
+	return func(w http.ResponseWriter, r *http.Request) {
+		reqBody, err := decode[notificacao.Store](r)
+		if err != nil {
+			http.Error(w, "failed to decode req: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		if reqBody.Email == "" {
+			http.Error(w, "invalid email", http.StatusBadRequest)
+		}
+		if reqBody.ID == "" {
+			http.Error(w, "invalid id", http.StatusBadRequest)
+		}
+
+		if err := g.registerStore(reqBody); err != nil {
+			http.Error(w, "failed to register store: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
 }
 
 func (g *gateway) handleAddCategory() http.HandlerFunc {
