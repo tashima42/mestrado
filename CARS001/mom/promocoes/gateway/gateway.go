@@ -163,15 +163,15 @@ func (g *gateway) Run() error {
 	}
 
 	// Esse serviço consome os eventos promocao.publicada e mantém uma lista local de promoções validadas, permitindo que os usuários listem apenas promoções já aprovadas pelo microsserviço Promocao.
-	if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.publicada", "promocoes", false, nil); err != nil {
-		return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
-	}
-	if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.destaque", "promocoes", false, nil); err != nil {
-		return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
-	}
-	// if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.categoria.*", "promocoes", false, nil); err != nil {
+	// if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.publicada", "promocoes", false, nil); err != nil {
 	// 	return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
 	// }
+	// if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.destaque", "promocoes", false, nil); err != nil {
+	// 	return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
+	// }
+	if err := g.rq.Channel().QueueBind(promoQueue.Name, "promocao.categoria.*", "promocoes", false, nil); err != nil {
+		return errors.New("failed to bind queue to promocoes exchange: " + err.Error())
+	}
 
 	promoc, err := g.rq.Channel().Consume(
 		promoQueue.Name,
@@ -231,22 +231,17 @@ func (g *gateway) listenForPromos(promoc <-chan amqp091.Delivery) {
 	}
 }
 
-func (g *gateway) cadastrar(titulo, categoria string) (promocao.Promocao, error) {
-	promo := promocao.NewPromocao(titulo, categoria)
-	promoBody, err := json.Marshal(promo)
-	if err != nil {
-		return promocao.Promocao{}, fmt.Errorf("failed to marshal promo to json: %w", err)
-	}
-
+func (g *gateway) cadastrar(body []byte, signature string) error {
 	// O gateway publica eventos promocao.recebida, promocao.voto.
 	if err := g.rq.Channel().Publish("promocoes", "promocao.recebida", false, false, amqp091.Publishing{
 		ContentType: "application/json",
-		Body:        promoBody,
+		Body:        body,
+		Headers:     amqp091.Table{"x-signature": signature},
 	}); err != nil {
-		return promocao.Promocao{}, fmt.Errorf("failed to publish message to exchange: %w", err)
+		return fmt.Errorf("failed to publish message to exchange: %w", err)
 	}
 
-	return promo, nil
+	return nil
 }
 
 func (g *gateway) votar(vote ranking.Vote) error {

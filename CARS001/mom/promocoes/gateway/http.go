@@ -3,6 +3,7 @@ package gateway
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"net/http"
@@ -166,25 +167,29 @@ func (g *gateway) handleVoteDeal() http.HandlerFunc {
 }
 
 func (g *gateway) handleAddDeal() http.HandlerFunc {
-	type requestBody struct {
-		Title    string `json:"title"`
-		Category string `json:"category"`
+	type responseBody struct {
+		Success bool `json:"success"`
 	}
 
 	return func(w http.ResponseWriter, r *http.Request) {
-		reqBody, err := decode[requestBody](r)
+		signature := r.Header.Get("x-signature")
+
+		bodyBytes, err := io.ReadAll(r.Body)
 		if err != nil {
-			http.Error(w, "failed to decode req: "+err.Error(), http.StatusInternalServerError)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		defer r.Body.Close()
 
-		promo, err := g.cadastrar(reqBody.Title, reqBody.Category)
+		err = g.cadastrar(bodyBytes, signature)
 		if err != nil {
 			http.Error(w, "failed to add deal: "+err.Error(), http.StatusInternalServerError)
 			return
 		}
 
-		if err := encode(w, nil, http.StatusOK, promo); err != nil {
+		res := responseBody{Success: true}
+
+		if err := encode(w, nil, http.StatusOK, res); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
