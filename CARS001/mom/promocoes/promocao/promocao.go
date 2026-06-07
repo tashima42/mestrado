@@ -2,12 +2,16 @@
 package promocao
 
 import (
+	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"log"
 	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/rabbitmq/amqp091-go"
+	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/crypto"
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/rabbitmq"
 )
 
@@ -23,15 +27,15 @@ func NewPromocao(titulo, categoria string) Promocao {
 }
 
 type verificador struct {
-	rq *rabbitmq.RabbitMQ
-	// privateKey *rsa.PrivateKey
+	rq        *rabbitmq.RabbitMQ
+	publicKey *rsa.PublicKey
 }
 
-func NewVerificador(rabbitMqURL string) (*verificador, error) {
-	// privateKey, err := crypto.ParsePrivateKey(promocaoPrivateKeyPath)
-	// if err != nil {
-	// 	return nil, fmt.Errorf("failed to parse promocao private key: %w", err)
-	// }
+func NewVerificador(rabbitMqURL, promocaoPublicKeyPath string) (*verificador, error) {
+	publicKey, err := crypto.ParsePublicKey(promocaoPublicKeyPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse promocao private key: %w", err)
+	}
 	rq, err := rabbitmq.NewRabbitMQ(rabbitMqURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to rabbitmq: %w", err)
@@ -42,8 +46,8 @@ func NewVerificador(rabbitMqURL string) (*verificador, error) {
 	}
 
 	return &verificador{
-		rq: rq,
-		// privateKey: privateKey,
+		rq:        rq,
+		publicKey: publicKey,
 	}, nil
 }
 
@@ -85,9 +89,42 @@ func (v *verificador) Run() error {
 	// O microsserviço Promocao consome os eventos promocao.recebida, assina digitalmente e publica eventos promocao.publicada.
 	for msg := range msgs {
 		go func(msg amqp091.Delivery) {
+			signature, found := msg.Headers["x-signature"]
+			if !found {
+				slog.Error("signature header not found")
+				return
+			}
+			s, ok := signature.(string)
+			if !ok {
+				slog.Error("failed to transform signature to bytes")
+				return
+			}
+
+			slog.Info(string(msg.Body))
+			slog.Info(s)
+
+			sigb, err := base64.StdEncoding.DecodeString(s)
+			if err != nil {
+				log.Fatal(err)
+			}
+
+			if err := crypto.Verify(v.publicKey, msg.Body, sigb); err != nil {
+				slog.Error("failed to verify message: " + err.Error())
+				return
+			}
+			slog.Info("assinatura validada")
 			var promocao Promocao
+
 			if err := json.Unmarshal(msg.Body, &promocao); err != nil {
 				slog.Error("failed to unmarshal json: " + err.Error())
+				return
+			}
+
+			promocao.ID = uuid.New().String()
+
+			promoBody, err := json.Marshal(promocao)
+			if err != nil {
+				slog.Error("failed to marshal json: " + err.Error())
 				return
 			}
 
@@ -95,7 +132,7 @@ func (v *verificador) Run() error {
 
 			if err := v.rq.Channel().Publish("promocoes", "promocao.publicada", false, false, amqp091.Publishing{
 				ContentType: "application/json",
-				Body:        msg.Body,
+				Body:        promoBody,
 			}); err != nil {
 				slog.Error("failed to publish message to exchange: " + err.Error())
 				return

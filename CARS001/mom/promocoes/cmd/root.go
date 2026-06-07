@@ -10,7 +10,7 @@ import (
 var rabbitMqURL string
 
 // promocaoPrivateKeyPath string
-// promocaoPublicKeyPath  string
+var promocaoPublicKeyPath string
 
 // rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
@@ -35,6 +35,6 @@ func init() {
 
 	rootCmd.PersistentFlags().StringVar(&rabbitMqURL, "rabbitmq-url", "amqp://user:password@localhost:5672/", "RabbitMQ connection URL")
 
-	// rootCmd.PersistentFlags().StringVar(&promocaoPublicKeyPath, "promocao-public-key-path", "./promocao/promocao.pub", "Promocao public key path")
+	rootCmd.PersistentFlags().StringVar(&promocaoPublicKeyPath, "promocao-public-key-path", "./promocao/promocao.pub", "Promocao public key path")
 	// rootCmd.PersistentFlags().StringVar(&promocaoPrivateKeyPath, "promocao-private-key-path", "./promocao/promocao.key", "Promocao private key path")
 }
