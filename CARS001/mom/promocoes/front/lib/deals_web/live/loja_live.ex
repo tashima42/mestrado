@@ -114,6 +114,7 @@ defmodule DealsWeb.LojaLive do
             type="text"
             label="ID"
             placeholder="1"
+            disabled
           />
 
           <.input

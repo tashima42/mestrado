@@ -42,6 +42,14 @@ defmodule Deals.DealsApi do
     end)
   end
 
+  def list_deals() do
+    case Req.get("http://localhost:8790/deals") do
+      {:ok, %{status: 200, body: body}} -> {:ok, body["deals"]}
+      {:ok, %{status: status}} -> {:error, "API returned #{status}"}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   defp parse_sse_chunk(chunk) do
     chunk
     |> String.split("\n\n", trim: true)

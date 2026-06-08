@@ -13,7 +13,7 @@ import (
 	"github.com/tashima42/disciplinas/CARS001/mom/promocoes/rabbitmq"
 )
 
-const hotDealThreshold = 2
+const hotDealThreshold = 5
 
 type ranking struct {
 	rq         *rabbitmq.RabbitMQ
@@ -92,6 +92,8 @@ func (r *ranking) Run() error {
 				r.promoVotes[vote.Promocao.ID].Votes += 1
 			} else {
 				r.promoVotes[vote.Promocao.ID].Votes -= 1
+				// don't calc hot deals on down votes
+				return
 			}
 
 			if err := r.calcHotDeals(vote.Promocao.ID); err != nil {

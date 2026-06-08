@@ -1,4 +1,5 @@
 defmodule DealsWeb.Dashboard do
+  require Logger
   use DealsWeb, :live_view
 
   def mount(%{"user_id" => uid, "tipo" => tipo}, _session, socket) do
@@ -12,7 +13,10 @@ defmodule DealsWeb.Dashboard do
     categorias = []
 
     {:ok,
-     socket |> assign(user: user) |> stream(:promos, promos) |> stream(:categorias, categorias)}
+     socket
+     |> assign(user: user)
+     |> stream(:promos, promos)
+     |> stream(:categorias, categorias)}
   end
 
   # def handle_event("validate", %{"identificacao" => params}, socket) do
@@ -46,6 +50,19 @@ defmodule DealsWeb.Dashboard do
     end
   end
 
+  def handle_event("load_all_deals", _, socket) do
+    case Deals.DealsApi.list_deals() do
+      {:ok, deals} ->
+        {:noreply,
+         Enum.reduce(deals, socket, fn deal, acc ->
+           stream_insert(acc, :promos, to_promo(deal))
+         end)}
+
+      {:error, reason} ->
+        {:noreply, put_flash(socket, :error, "Erro ao carregar todas as promos: #{reason}")}
+    end
+  end
+
   def handle_event("votar", %{"id" => id, "up" => up}, socket) do
     case Deals.DealsApi.vote_on_deal(id, up == "true") do
       {:ok, _} -> {:noreply, socket}
@@ -57,12 +74,7 @@ defmodule DealsWeb.Dashboard do
     require Logger
     Logger.debug("[Dashboard] inserting promo into stream: #{inspect(promo)}")
 
-    item = %{
-      id: promo["id"],
-      titulo: promo["titulo"],
-      categoria: promo["categoria"],
-      destaque: promo["destaque"] == true
-    }
+    item = to_promo(promo)
 
     {:noreply, stream_insert(socket, :promos, item, at: 0)}
   end
@@ -71,6 +83,15 @@ defmodule DealsWeb.Dashboard do
     require Logger
     Logger.debug("[Dashboard] ignoring SSE event: #{inspect(event)}")
     {:noreply, socket}
+  end
+
+  defp to_promo(promo) do
+    %{
+      id: promo["id"],
+      titulo: promo["titulo"],
+      categoria: promo["categoria"],
+      destaque: promo["destaque"] == true
+    }
   end
 
   def render(assigns) do
@@ -120,6 +141,9 @@ defmodule DealsWeb.Dashboard do
 
         <div>
           <p>Promoções</p>
+          <button class="btn btn-square" phx-click="load_all_deals">
+            Carregar todas as promoções
+          </button>
           <ul id="promos" phx-update="stream" class="list bg-base-100 rounded-box shadow-md">
             <li :for={{id, promo} <- @streams.promos} id={id} class="list-row">
               <div></div>
