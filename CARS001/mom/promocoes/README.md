@@ -12,18 +12,28 @@ docker run \
   rabbitmq:4.2
 ```
 
+## Mailpit
+
+```sh
+docker run -d \
+  --restart unless-stopped \
+  --name=mailpit \
+  -p 8025:8025 \
+  -p 1025:1025 \
+  axllent/mailpit
+```
+
 ## Build
 
 ```sh
-make build
+make
 ```
 
 ## Create keys
 
 ```sh
-./dist/promocoes crypto -n gateway -p gateway
-./dist/promocoes crypto -n ranking -p ranking
 ./dist/promocoes crypto -n promocao -p promocao
+cp ./promocao/promocao.key front/priv/keys/store.key
 ```
 
 ## Run services
@@ -35,9 +45,6 @@ Run each one in a separate terminal
 ./dist/promocoes ranking
 ./dist/promocoes promocao
 ./dist/promocoes notificacao
-./dist/promocoes consumer --categores=category1,category2
+cd front
+mix phx.server
 ```
-
-## Interact with gateway
-
-The gateway has a terminal user interface with a menu and multiple options

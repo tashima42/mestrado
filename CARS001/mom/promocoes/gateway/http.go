@@ -40,10 +40,6 @@ func (g *gateway) route() http.Handler {
 }
 
 func (g *gateway) handleUpdateStoreEmail() http.HandlerFunc {
-	type responseBody struct {
-		Success bool `json:"success"`
-	}
-
 	return func(w http.ResponseWriter, r *http.Request) {
 		reqBody, err := decode[notificacao.Store](r)
 		if err != nil {
